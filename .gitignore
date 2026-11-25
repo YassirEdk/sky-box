@@ -16,3 +16,4 @@ venv/
 Setup/*
 !Setup/setup_inventory.py
 !Setup/setup_inventory.sh
+doc/Skybox_Express_Tasks.xlsx
