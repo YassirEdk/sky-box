@@ -241,7 +241,8 @@ class SkyboxPreparationOrder(models.Model):
     has_fragile = fields.Boolean(string="Contient du fragile", compute='_compute_kanban_info')
     location_summary = fields.Char(string="Emplacements", compute='_compute_kanban_info')
 
-    @api.depends('line_ids.pick_state', 'line_ids.fragile', 'line_ids.location_code')
+    @api.depends('line_ids.pick_state', 'line_ids.fragile',
+                 'line_ids.bag_id', 'line_ids.current_bag_code')
     def _compute_kanban_info(self):
         for order in self:
             lines = order.line_ids
@@ -250,10 +251,19 @@ class SkyboxPreparationOrder(models.Model):
             order.picked_count = picked
             order.pick_progress = int(picked * 100 / total) if total else 0
             order.has_fragile = any(lines.mapped('fragile'))
-            # Bin Odoo du colis s'il est range, sinon la position Skybox.
+            # Bin Odoo du colis s'il est range, sinon son bag (jamais la
+            # position envoyee par Skybox, qui peut ne pas exister dans Odoo).
             places = []
             for line in lines:
-                place = line.wh_location_id.name or line.location_code or line.current_bag_code
+                # Meme regle que la colonne "Emplacement actuel" : colis
+                # preleve -> son bag ; sinon bin Odoo, sinon bag.
+                bag = (line.wh_bag_id.name or line.current_bag_code
+                       or line.bag_id.name)
+                pick_bag = line.bag_id.name or line.current_bag_code
+                if line.pick_state == 'PICKED' and pick_bag:
+                    place = line.current_bag_code or line.bag_id.name
+                else:
+                    place = line.wh_location_id.name or bag
                 if place and place not in places:
                     places.append(place)
             order.location_summary = (", ".join(places) if len(places) <= 2
@@ -337,8 +347,13 @@ class SkyboxPreparationOrder(models.Model):
     @api.model
     def _expand_states(self, states, domain):
         # Les ordres expedies sont dans "Past orders", pas dans le kanban.
+        # Filtre "Masquer les annules" actif : pas de colonne Annule.
+        hidden = {'dispatched'}
+        if ('state', '!=', 'cancelled') in [tuple(d) for d in domain
+                                            if isinstance(d, (list, tuple))]:
+            hidden.add('cancelled')
         return [key for key, _ in self._fields['state'].selection
-                if key != 'dispatched']
+                if key not in hidden]
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -399,6 +414,14 @@ class SkyboxPreparationOrder(models.Model):
     def _open_orders_domain(self):
         # Seuls les batches sont affectes aux pickers (pas encore termines).
         return [('is_batch', '=', True), ('state', 'in', BALANCE_STATES)]
+
+    @api.model
+    def _picker_orders_domain(self, user):
+        """Ordres envoyes a l'app du picker. Un batch est fini pour lui des
+        Picked (l'emballage se fait dans le backoffice) : il n'est plus
+        renvoye, contrairement aux ordres hors batch."""
+        return [('agent_id', '=', user.id), ('state', 'in', REASSIGN_STATES),
+                '|', ('is_batch', '=', False), ('state', 'in', BALANCE_STATES)]
 
     @api.model
     def _reassign_delay(self):
@@ -844,6 +867,13 @@ class SkyboxPreparationOrder(models.Model):
             'ship_to_address': ship_to.get('addressLine') or False,
             'ship_to_city': ship_to.get('city') or False,
             'ship_to_country_id': country.id,
+            # Complements pour le transporteur Express (si Skybox les envoie).
+            'ship_to_email': ship_to.get('email') or False,
+            'ship_to_address2': ship_to.get('addressLine2') or False,
+            'ship_to_state': (ship_to.get('state') or ship_to.get('region')
+                              or ship_to.get('province') or False),
+            'ship_to_zip': str(ship_to.get('postalCode') or ship_to.get('postCode')
+                               or ship_to.get('zipCode') or ship_to.get('zip') or '') or False,
             'total_parcels': to_int(totals.get('parcelCount')),
             'total_weight': to_float(totals.get('weightKg')),
             'instructions': data.get('instructions') or False,
@@ -1352,8 +1382,8 @@ class SkyboxPreparationOrder(models.Model):
     @api.model
     def _ready_source_lines(self):
         """Colis prets a etre regroupes dans un batch : dans un ordre Skybox
-        pas encore commence (Nouveau), pas deja dans un batch, et physiquement
-        ranges dans l'entrepot (Stored)."""
+        pas encore commence (Nouveau), pas deja dans un batch, et localises
+        dans l'entrepot (ranges en Stored ou encore dans un bag)."""
         Line = self.env['skybox.preparation.order.line']
         lines = Line.search([
             ('order_id.is_batch', '=', False),
@@ -1361,7 +1391,9 @@ class SkyboxPreparationOrder(models.Model):
             ('order_id.state', '=', 'new'),
             ('batched', '=', False),
         ], order='id')
-        return lines.filtered(lambda l: l.wh_location_id)
+        # Position connue : range dans un bin (Stored) ou encore dans un bag.
+        return lines.filtered(
+            lambda l: l.wh_location_id or l.bag_id or l.current_bag_code)
 
     def _make_batch(self, source_lines):
         """Cree un batch (vague de picking) avec les colis `source_lines`.
@@ -1644,8 +1676,10 @@ class SkyboxPreparationOrderLine(models.Model):
     parcel_state = fields.Selection(
         selection=lambda self: self.env['skybox.preparation.order']._fields['state'].selection,
         string="Statut", compute='_compute_parcel_state',
-        help="Ou en est le colis : Picking tant qu'il n'est pas scanne, "
-             "Picked une fois scanne par l'app ; au-dela, le statut de son "
+        help="Ou en est le colis : Nouveau tant que son ordre / batch n'est "
+             "pas commence (meme encore dans un bag), Picking pendant le "
+             "picking tant qu'il n'est pas scanne, Picked une fois scanne "
+             "par l'app ; au-dela, le statut de son "
              "ordre (pour une commande groupee, l'ordre du regroupement qui "
              "contient le colis).")
     parcel_order_id = fields.Many2one(
@@ -1668,10 +1702,15 @@ class SkyboxPreparationOrderLine(models.Model):
                     scanned = child.line_ids.filtered(
                         lambda l: (l.tracking_number or '').lower() == tn)[:1].pick_state
             line.parcel_order_id = order
-            # Pendant le picking, le statut du colis suit son scan : Picking
-            # tant qu'il n'est pas preleve, Picked une fois scanne.
-            if order.state in ('new', 'picking'):
-                line.parcel_state = 'picked' if scanned else 'picking'
+            # Ordre / batch pas commence : Nouveau (meme si le colis est encore
+            # dans un bag). Pendant le picking, le statut suit le scan :
+            # Picking tant qu'il n'est pas preleve, Picked une fois scanne.
+            if order.state in ('new', 'picking') and scanned:
+                line.parcel_state = 'picked'
+            elif order.state == 'new':
+                line.parcel_state = 'new'
+            elif order.state == 'picking':
+                line.parcel_state = 'picking'
             else:
                 line.parcel_state = order.state
 
@@ -1701,7 +1740,12 @@ class SkyboxPreparationOrderLine(models.Model):
             stored = picking.skybox_status == 'stored'
             line.wh_location_id = picking.location_dest_id if stored else False
             line.wh_bag_id = picking.bag if picking and not stored else False
-            if line.wh_location_id:
+            # Colis preleve : il a quitte son bin, il est dans le bag du
+            # picking (le bin de reception n'est plus sa position).
+            pick_bag = line.bag_id.name or line.current_bag_code
+            if line.pick_state == 'PICKED' and pick_bag:
+                line.current_place = "Bag %s" % pick_bag
+            elif line.wh_location_id:
                 line.current_place = line.wh_location_id.complete_name
             else:
                 bag = line.wh_bag_id.name or line.current_bag_code
@@ -1758,6 +1802,24 @@ class SkyboxPreparationOrderLine(models.Model):
         self.ensure_one()
         return self.order_id._history_popup(
             self.tracking_number or self.parcel_id.tracking_number)
+
+    def action_view_products(self):
+        """Popup : articles du colis (tracking)."""
+        self.ensure_one()
+        tracking = self.tracking_number or self.parcel_id.tracking_number
+        parcel = self.parcel_id or self.env['skybox.parcel'].search(
+            [('tracking_number', '=ilike', tracking)], limit=1)
+        return {
+            'type': 'ir.actions.act_window',
+            'name': "Produits du colis %s" % (tracking or ''),
+            'res_model': 'skybox.parcel.line',
+            'view_mode': 'list',
+            'views': [(self.env.ref(
+                'skybox_custom.view_skybox_parcel_line_products_list').id, 'list')],
+            'domain': [('parcel_id', '=', parcel.id)],
+            'context': {'create': False, 'edit': False, 'delete': False},
+            'target': 'new',
+        }
 
     def action_open_source_order(self):
         """Ouvre l'ordre Skybox d'origine du colis (depuis un batch), pour

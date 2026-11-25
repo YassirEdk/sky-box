@@ -7,13 +7,14 @@ from odoo.http import request
 class SkyboxLoginController(http.Controller):
 
     def _user_role(self, user):
-        """Retourne le role Skybox de l'utilisateur : admin, manager, agent, picker."""
+        """Retourne le role Skybox de l'utilisateur : admin, manager, agent, picker, packer."""
         env = request.env
         for xmlid, role in (
             ('skybox_custom.group_skybox_admin', 'admin'),
             ('skybox_custom.group_skybox_manager', 'manager'),
             ('skybox_custom.group_skybox_agent', 'agent'),
             ('skybox_custom.group_skybox_picker', 'picker'),
+            ('skybox_custom.group_skybox_packer', 'packer'),
         ):
             grp = env.ref(xmlid, raise_if_not_found=False)
             if grp and user in grp.sudo().users:

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <!-- Champ du kanban (mode Colonnes) : une zone -->
+    <t t-name="skybox.StockItemsField">
+        <SkyboxZoneColumn name="props.record.data.name or ''"
+                          path="props.record.data.complete_name or ''"
+                          items="items"/>
+    </t>
+
+    <!-- Une zone et ses colis (colonne, ou panneau de detail du Plan) -->
+    <t t-name="skybox.ZoneColumn">
+        <t t-set="zone" t-value="zoneInfo"/>
+        <div t-attf-class="o_skybox_zone o_skybox_zone_{{ zone.worst }}"
+             t-att-class="{ o_skybox_zone_nomatch: zone.filtering and !zone.visible.length }">
+
+            <!-- En-tete : nom de la zone + nombre de colis -->
+            <header class="o_skybox_zone_head bg-view">
+                <span class="o_skybox_zone_name" t-att-title="props.path or zoneName" t-esc="zoneName"/>
+                <span class="o_skybox_zone_count" t-att-title="props.items.length + ' colis'">
+                    <t t-if="zone.filtering"><t t-esc="zone.visible.length"/>/</t><t t-esc="props.items.length"/>
+                </span>
+                <button t-if="props.onClose" type="button" class="btn btn-link o_skybox_zone_close"
+                        title="Fermer" t-on-click="() => props.onClose()">
+                    <i class="fa fa-times"/>
+                </button>
+            </header>
+
+            <!-- Allee : colis du plus ancien au plus recent -->
+            <div class="o_skybox_zone_body">
+                <div t-if="!props.items.length" class="o_skybox_zone_placeholder">
+                    <i class="fa fa-inbox"/>
+                    <span>Aucun colis dans cet emplacement</span>
+                </div>
+                <div t-elif="!zone.visible.length" class="o_skybox_zone_placeholder">
+                    <i class="fa fa-filter"/>
+                    <span>Aucun colis ne correspond au filtre</span>
+                </div>
+
+                <div t-foreach="zone.visible" t-as="item" t-key="item.id"
+                     t-attf-class="o_skybox_parcel bg-view o_skybox_age_{{ zone.alerts[item.id] ? 'old' : zone.levels[item.id] }} {{ mark(item) ? 'o_skybox_parcel_' + mark(item) : '' }}">
+                    <div class="o_skybox_parcel_head">
+                        <span class="o_skybox_parcel_tn" t-att-title="item.tracking">
+                            <i class="fa fa-barcode me-1"/><t t-esc="item.tracking"/>
+                        </span>
+                        <span t-if="mark(item) === 'new'" class="o_skybox_parcel_flag">
+                            <i class="fa fa-arrow-down me-1"/>Nouveau
+                        </span>
+                        <span t-elif="mark(item) === 'moved'" class="o_skybox_parcel_flag">
+                            <i class="fa fa-exchange me-1"/>Deplace
+                        </span>
+                    </div>
+
+                    <div t-if="item.client" class="o_skybox_parcel_client" t-att-title="item.client">
+                        <span class="o_skybox_avatar" t-esc="initials(item.client)"/>
+                        <span class="text-truncate" t-esc="item.client"/>
+                    </div>
+
+                    <div class="o_skybox_timer" t-att-title="'En stock depuis ' + age(item)">
+                        <div t-foreach="ageParts(item)" t-as="part" t-key="part.key"
+                             class="o_skybox_timer_unit">
+                            <span class="o_skybox_timer_value" t-esc="part.value"/>
+                            <span class="o_skybox_timer_label" t-esc="part.label"/>
+                        </div>
+                    </div>
+
+                    <ul t-if="item.products.length" class="o_skybox_parcel_products">
+                        <li t-foreach="item.products" t-as="product" t-key="product_index">
+                            <span class="text-truncate" t-att-title="product.name">
+                                <i class="fa fa-cube me-1"/><t t-esc="product.name"/>
+                            </span>
+                            <span class="o_skybox_parcel_qty">x<t t-esc="qty(product)"/></span>
+                        </li>
+                    </ul>
+                    <div t-else="" class="o_skybox_parcel_foot fst-italic">Pas de produits declares</div>
+
+                    <div t-if="item.received_at" class="o_skybox_parcel_foot">
+                        <i class="fa fa-sign-in me-1"/>Recu le <t t-esc="receivedLabel(item)"/>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

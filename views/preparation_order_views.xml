@@ -73,7 +73,7 @@
                 <field name="pick_progress"/>
                 <field name="has_fragile"/>
                 <field name="location_summary"/>
-                <progressbar field="sync_state" sum_field="total_parcels"
+                <progressbar field="sync_state"
                              colors='{"sent": "success", "pending": "warning", "error": "danger", "none": "muted"}'/>
                 <templates>
                     <t t-name="kanban-box">
@@ -242,6 +242,12 @@
                             class="btn-danger" invisible="cancel_blocked or is_batch or state in ('dispatched', 'cancelled')"/>
                     <button name="action_resend" string="Renvoyer a Skybox" type="object"
                             invisible="not pending_status"/>
+                    <field name="express_tracking_number" invisible="1"/>
+                    <button name="action_send_express" string="Envoyer a Express" type="object"
+                            icon="fa-truck"
+                            invisible="is_batch or express_tracking_number or state not in ('packed', 'ready', 'dispatched')"/>
+                    <button name="action_print_label" string="Imprimer l'etiquette" type="object"
+                            icon="fa-print" invisible="is_batch or not express_tracking_number"/>
                     <button name="action_reset_new" string="Remettre en Nouveau" type="object"
                             class="btn-primary" icon="fa-undo" invisible="is_batch or state != 'cancelled'"
                             confirm="Remettre cet ordre en Nouveau ? Le picking est a refaire. Si Skybox l'a annule ou ne le connait pas, ses etapes ne seront pas acceptees par Skybox."/>
@@ -343,34 +349,38 @@
                             <field name="priority"/>
                             <field name="agent_id" widget="many2one_avatar_user"/>
                             <field name="warehouse_code"/>
-                            <field name="warehouse_id"/>
-                            <field name="requested_by"/>
-                            <field name="requested_at"/>
+                            <field name="warehouse_id" invisible="is_batch"/>
+                            <field name="requested_by" invisible="is_batch"/>
+                            <field name="requested_at" invisible="is_batch"/>
                             <field name="cancelled_at" invisible="not cancelled_at"/>
                             <field name="cancel_requested_at" invisible="not cancel_requested_at"/>
                             <field name="cancel_reached_step" invisible="not cancel_reached_step"/>
+                            <field name="total_parcels" invisible="not is_batch"/>
+                            <field name="total_weight" invisible="not is_batch"/>
                         </group>
-                        <group string="Skybill">
+                        <group string="Skybill" invisible="is_batch">
                             <field name="skybill_number"/>
                             <field name="skybill_status"/>
                             <field name="paid_at"/>
                             <field name="total_parcels"/>
                             <field name="total_weight"/>
                         </group>
-                        <group string="Client">
+                        <group string="Client" invisible="is_batch">
                             <field name="partner_id"/>
                             <field name="suite_number"/>
                         </group>
-                        <group string="Livrer a">
+                        <group string="Livrer a" invisible="is_batch">
                             <field name="ship_to_name"/>
                             <field name="ship_to_phone"/>
+                            <field name="ship_to_email"/>
                             <field name="ship_to_address"/>
+                            <field name="ship_to_address2"/>
                             <field name="ship_to_city"/>
+                            <field name="ship_to_zip"/>
+                            <field name="ship_to_state"/>
                             <field name="ship_to_country_id"/>
                         </group>
                     </group>
-                    <field name="instructions" placeholder="Instructions"
-                           invisible="not instructions"/>
                     <notebook>
                         <page string="Colis a preparer" name="lines">
                             <field name="line_ids" readonly="is_batch">
@@ -391,6 +401,9 @@
                                             column_invisible="not parent.is_batch"/>
                                     <field name="pick_state"/>
                                     <field name="tracking_number" readonly="1"/>
+                                    <button name="action_view_products" type="object"
+                                            string="Produits" icon="fa-cubes" class="btn-link"
+                                            title="Voir les produits de ce colis"/>
                                     <field name="parcel_id" optional="hide"/>
                                     <field name="location_id" optional="hide"/>
                                     <field name="wh_location_id" column_invisible="1"/>
@@ -422,7 +435,7 @@
                                 </list>
                             </field>
                         </page>
-                        <page string="Carton et expedition" name="shipping">
+                        <page string="Carton et expedition" name="shipping" invisible="is_batch">
                             <group>
                                 <group string="Carton final (Packed)">
                                     <field name="package_code" placeholder="CTN-0001"/>
@@ -433,6 +446,17 @@
                                            readonly="state == 'dispatched'"/>
                                     <field name="carrier_tracking_number"
                                            readonly="state == 'dispatched'"/>
+                                </group>
+                                <group string="Transporteur Express">
+                                    <field name="express_state"/>
+                                    <field name="express_tracking_number"/>
+                                    <field name="express_message"/>
+                                    <field name="express_date"/>
+                                    <field name="express_label" filename="express_label_filename"
+                                           invisible="not express_label"/>
+                                    <field name="express_label_filename" invisible="1"/>
+                                    <field name="express_request" groups="base.group_no_one"/>
+                                    <field name="express_response" groups="base.group_no_one"/>
                                 </group>
                                 <group string="Exception">
                                     <field name="exception_code" placeholder="CARRIER_DELAY"/>
@@ -460,6 +484,26 @@
         </field>
     </record>
 
+    <record id="view_skybox_parcel_line_products_list" model="ir.ui.view">
+        <field name="name">skybox.parcel.line.products.list</field>
+        <field name="model">skybox.parcel.line</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="line_no" optional="hide"/>
+                <field name="description"/>
+                <field name="quantity" sum="Total"/>
+                <field name="category" optional="show"/>
+                <field name="hs_code" optional="hide"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="unit_value" optional="show"/>
+                <field name="subtotal" optional="show" sum="Total"/>
+                <field name="fragile" optional="show"/>
+                <field name="notes" optional="show"/>
+            </list>
+        </field>
+    </record>
+
     <record id="view_skybox_preparation_order_search" model="ir.ui.view">
         <field name="name">skybox.preparation.order.search</field>
         <field name="model">skybox.preparation.order</field>
@@ -481,10 +525,14 @@
                         domain="[('state', 'in', ('new', 'picking', 'picked', 'packed', 'ready'))]"/>
                 <filter name="sync_problem" string="Envoi Skybox a revoir"
                         domain="[('sync_state', 'in', ('pending', 'error'))]"/>
+                <filter name="express_problem" string="Envoi Express en erreur"
+                        domain="[('express_state', '=', 'error')]"/>
                 <filter name="cancel_requested" string="Annulation demandee"
                         domain="[('cancel_state', '=', 'requested')]"/>
                 <filter name="cancelled" string="Annules"
                         domain="[('state', '=', 'cancelled')]"/>
+                <filter name="hide_cancelled" string="Masquer les annules"
+                        domain="[('state', '!=', 'cancelled')]"/>
                 <separator/>
                 <filter name="batches" string="Batches"
                         domain="[('is_batch', '=', True)]"/>
@@ -504,7 +552,8 @@
         <field name="name">Ordres de preparation</field>
         <field name="res_model">skybox.preparation.order</field>
         <field name="view_mode">kanban,list,form</field>
-        <field name="domain">[('state', '!=', 'dispatched'), ('is_group', '=', False), ('batch_id', '=', False)]</field>
+        <field name="domain">[('state', '!=', 'dispatched'), ('is_batch', '=', True)]</field>
+        <field name="context">{'search_default_hide_cancelled': 1}</field>
         <field name="search_view_id" ref="view_skybox_preparation_order_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">

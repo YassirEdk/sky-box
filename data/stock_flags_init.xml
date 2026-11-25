@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Une seule fois (garde par un parametre) : emplacements WH/Stock/...
+         affiches dans le menu Skybox > Stock. -->
+    <function model="stock.location" name="_skybox_init_stock_flags"/>
+</odoo>

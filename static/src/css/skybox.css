@@ -370,3 +370,834 @@
 .o_po_meta { display: flex; align-items: center; gap: 8px; }
 .o_po_date { color: var(--po-text-muted); white-space: nowrap; }
 .o_po_group { font-size: 11.5px; padding: 4px 10px; }
+
+/* ------------------------------------------------------------------ */
+/* Menu Stock : tableau d'entrepot en direct                           */
+/* (stock_warehouse_board.js : bandeau + allees ;                      */
+/*  stock_items_field.js : une allee = une zone et ses colis)          */
+/* ------------------------------------------------------------------ */
+.o_skybox_wh,
+.o_skybox_zone {
+    --sk-fresh: #16a34a;
+    --sk-fresh-bg: rgba(22, 163, 74, 0.12);
+    --sk-warn: #d97706;
+    --sk-warn-bg: rgba(217, 119, 6, 0.13);
+    --sk-old: #dc2626;
+    --sk-old-bg: rgba(220, 38, 38, 0.11);
+    --sk-new: #2563eb;
+    --sk-new-bg: rgba(37, 99, 235, 0.12);
+    --sk-moved: #7c3aed;
+    --sk-moved-bg: rgba(124, 58, 237, 0.12);
+    --sk-brand: #71639e;
+    --sk-brand-bg: rgba(113, 99, 158, 0.13);
+    --sk-sign: #fbbf24;
+    --sk-sign-ink: #1f2937;
+    --sk-line: rgba(127, 127, 127, 0.2);
+    --sk-lane-width: 300px;
+}
+.o_skybox_bg_fresh { background: var(--sk-fresh); }
+.o_skybox_bg_warn  { background: var(--sk-warn); }
+.o_skybox_bg_old   { background: var(--sk-old); }
+
+/* --- Mise en page : bandeau en haut, allees cote a cote en dessous,
+       chaque allee defile seule ------------------------------------- */
+@media (min-width: 768px) {
+    .o_skybox_stock_kanban .o_content,
+    .o_content:has(> .o_skybox_wh) {
+        overflow: hidden;
+    }
+}
+.o_skybox_wh {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    /* sol d'entrepot */
+    background-image: radial-gradient(rgba(127, 127, 127, 0.22) 1px, transparent 1.4px);
+    background-size: 18px 18px;
+}
+.o_skybox_wh > .o_kanban_renderer.o_kanban_ungrouped {
+    flex: 1 1 auto;
+    min-height: 0 !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch;
+    align-content: stretch !important;
+    gap: 12px;
+    padding: 4px 16px 16px !important;
+    border-top: 0;
+    background: transparent !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+.o_skybox_wh .o_kanban_record.o_kanban_ghost {
+    display: none !important;
+}
+.o_skybox_wh .o_kanban_record.o_skybox_lane {
+    flex: 0 0 var(--sk-lane-width) !important;
+    width: var(--sk-lane-width) !important;
+    min-width: 0;
+    max-width: none;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex-direction: column;
+    border: 1px solid var(--sk-line) !important;
+    border-radius: 12px;
+    background-color: rgba(127, 127, 127, 0.07) !important;
+    overflow: hidden;
+}
+.o_skybox_lane > .o_field_widget {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+}
+
+/* --- Bandeau de pilotage ----------------------------------------- */
+.o_skybox_dash {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px 10px;
+}
+.o_skybox_dash_bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+.o_skybox_dash_sep { margin: 0 6px; }
+.o_skybox_search {
+    position: relative;
+    flex: 0 1 340px;
+    min-width: 220px;
+}
+.o_skybox_mode { margin-left: auto; }
+.o_skybox_search > .fa {
+    position: absolute;
+    top: 50%;
+    left: 11px;
+    transform: translateY(-50%);
+    opacity: 0.45;
+    pointer-events: none;
+}
+.o_skybox_search > input.o_input {
+    width: 100%;
+    padding: 5px 10px 5px 32px;
+    border: 1px solid var(--sk-line);
+    border-radius: 8px;
+}
+.o_skybox_search > input.o_input:focus {
+    border-color: var(--sk-brand);
+    box-shadow: 0 0 0 3px var(--sk-brand-bg);
+}
+.o_skybox_dash_matches {
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.o_skybox_kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 10px;
+}
+.o_skybox_kpi {
+    --sk-accent: var(--sk-brand);
+    --sk-accent-bg: var(--sk-brand-bg);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--sk-line);
+    border-radius: 12px;
+    color: inherit;
+    text-align: left;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+}
+button.o_skybox_kpi:hover {
+    border-color: var(--sk-accent);
+    transform: translateY(-1px);
+}
+.o_skybox_kpi.o_skybox_age_fresh { --sk-accent: var(--sk-fresh); --sk-accent-bg: var(--sk-fresh-bg); }
+.o_skybox_kpi.o_skybox_age_warn  { --sk-accent: var(--sk-warn);  --sk-accent-bg: var(--sk-warn-bg); }
+.o_skybox_kpi.o_skybox_age_old   { --sk-accent: var(--sk-old);   --sk-accent-bg: var(--sk-old-bg); }
+.o_skybox_kpi_active {
+    border-color: var(--sk-accent);
+    box-shadow: 0 0 0 3px var(--sk-accent-bg);
+}
+.o_skybox_kpi_dim { opacity: 0.5; }
+.o_skybox_kpi_icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--sk-accent-bg);
+    color: var(--sk-accent);
+    font-size: 17px;
+}
+.o_skybox_kpi_body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+.o_skybox_kpi_value {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+.o_skybox_kpi_age .o_skybox_kpi_value { color: var(--sk-accent); }
+.o_skybox_kpi_value small {
+    margin-left: 1px;
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 0.55;
+}
+.o_skybox_kpi_label {
+    overflow: hidden;
+    font-size: 11.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    opacity: 0.72;
+}
+.o_skybox_kpi_label small { opacity: 0.8; }
+.o_skybox_kpi_gauge {
+    display: block;
+    height: 4px;
+    margin-top: 5px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgba(127, 127, 127, 0.18);
+}
+.o_skybox_kpi_gauge > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--sk-brand);
+    transition: width 0.4s ease;
+}
+.o_skybox_kpi_oldest {
+    --sk-accent: var(--sk-old);
+    --sk-accent-bg: var(--sk-old-bg);
+}
+
+/* --- Allee : panneau de zone ------------------------------------- */
+.o_skybox_zone {
+    --sk-zone: rgba(127, 127, 127, 0.35);
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    transition: opacity 0.2s ease;
+}
+.o_skybox_zone_fresh { --sk-zone: var(--sk-fresh); }
+.o_skybox_zone_warn  { --sk-zone: var(--sk-warn); }
+.o_skybox_zone_old   { --sk-zone: var(--sk-old); }
+.o_skybox_zone_nomatch { opacity: 0.45; }
+
+.o_skybox_zone_head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 3px solid var(--sk-zone);
+    border-bottom: 1px solid var(--sk-line);
+}
+.o_skybox_zone_name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.o_skybox_zone_count {
+    flex: none;
+    min-width: 26px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(127, 127, 127, 0.15);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Repartition par anciennete (tuiles du Plan) */
+.o_skybox_mix {
+    display: flex;
+    gap: 2px;
+    height: 6px;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: rgba(127, 127, 127, 0.15);
+}
+.o_skybox_mix_seg {
+    height: 100%;
+    transition: width 0.4s ease;
+}
+.o_skybox_mix_empty {
+    background: repeating-linear-gradient(-45deg, rgba(127, 127, 127, 0.22) 0 4px, transparent 4px 8px);
+}
+
+/* --- Allee : colis ----------------------------------------------- */
+.o_skybox_zone_body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    padding: 10px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+.o_skybox_zone_placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 22px 10px;
+    border: 2px dashed rgba(127, 127, 127, 0.3);
+    border-radius: 10px;
+    font-size: 12px;
+    font-style: italic;
+    text-align: center;
+    opacity: 0.7;
+}
+.o_skybox_zone_placeholder > .fa {
+    font-size: 22px;
+    opacity: 0.6;
+}
+
+.o_skybox_parcel {
+    --sk-accent: var(--sk-fresh);
+    --sk-accent-bg: var(--sk-fresh-bg);
+    position: relative;
+    flex: none;
+    padding: 9px 10px 8px 14px;
+    border: 1px solid var(--sk-line);
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.o_skybox_parcel.o_skybox_age_warn { --sk-accent: var(--sk-warn); --sk-accent-bg: var(--sk-warn-bg); }
+.o_skybox_parcel.o_skybox_age_old  { --sk-accent: var(--sk-old);  --sk-accent-bg: var(--sk-old-bg); }
+.o_skybox_parcel::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 0;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background: var(--sk-accent);
+}
+.o_skybox_parcel:hover {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+    transform: translateY(-1px);
+}
+.o_skybox_parcel_head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+}
+.o_skybox_parcel_tn {
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    word-break: break-all;
+}
+.o_skybox_parcel_tn > .fa { opacity: 0.55; }
+.o_skybox_parcel_flag {
+    flex: none;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.o_skybox_parcel_new .o_skybox_parcel_flag   { background: var(--sk-new-bg);   color: var(--sk-new); }
+.o_skybox_parcel_moved .o_skybox_parcel_flag { background: var(--sk-moved-bg); color: var(--sk-moved); }
+.o_skybox_parcel_client {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin-top: 5px;
+    font-size: 12px;
+    opacity: 0.85;
+}
+.o_skybox_avatar {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--sk-brand-bg);
+    color: var(--sk-brand);
+    font-size: 9px;
+    font-weight: 700;
+}
+
+/* Compteur : une tuile par unite non nulle */
+.o_skybox_timer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 7px;
+}
+.o_skybox_timer_unit {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 44px;
+    padding: 3px 5px 2px;
+    border-radius: 6px;
+    background: var(--sk-accent-bg);
+    color: var(--sk-accent);
+    line-height: 1.1;
+}
+.o_skybox_timer_value {
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.o_skybox_timer_label {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.85;
+}
+
+.o_skybox_parcel_products {
+    margin: 7px 0 0;
+    padding: 6px 0 0;
+    border-top: 1px dashed rgba(127, 127, 127, 0.25);
+    font-size: 12px;
+    list-style: none;
+}
+.o_skybox_parcel_products li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+.o_skybox_parcel_products li .fa { opacity: 0.5; }
+.o_skybox_parcel_qty {
+    flex: none;
+    font-weight: 600;
+    opacity: 0.7;
+}
+.o_skybox_parcel_foot {
+    margin-top: 5px;
+    font-size: 11px;
+    opacity: 0.6;
+}
+
+/* Colis arrive / deplace depuis la derniere actualisation */
+.o_skybox_parcel_new,
+.o_skybox_parcel_moved {
+    --sk-flash: var(--sk-new);
+    border-color: var(--sk-flash);
+    animation: sk-arrive 0.45s ease-out, sk-flash 1.6s ease-in-out 0.45s 6;
+}
+.o_skybox_parcel_moved { --sk-flash: var(--sk-moved); }
+@keyframes sk-arrive {
+    from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+    to   { opacity: 1; transform: none; }
+}
+@keyframes sk-flash {
+    0%, 100% { box-shadow: 0 0 0 0 transparent; }
+    50%      { box-shadow: 0 0 0 4px color-mix(in srgb, var(--sk-flash) 28%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .o_skybox_parcel_new,
+    .o_skybox_parcel_moved {
+        animation: none;
+    }
+}
+
+/* --- Petits ecrans : allees a 85 % de la largeur, defilement aimante */
+@media (max-width: 767.98px) {
+    .o_skybox_wh {
+        height: auto;
+    }
+    .o_skybox_wh > .o_kanban_renderer.o_kanban_ungrouped {
+        height: 75vh;
+        scroll-snap-type: x mandatory;
+    }
+    .o_skybox_wh .o_kanban_record.o_skybox_lane {
+        --sk-lane-width: 85vw;
+        scroll-snap-align: start;
+    }
+    .o_skybox_search {
+        flex-basis: 100%;
+        margin-left: 0;
+    }
+    .o_skybox_kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* --- Mode Plan : rangees de tuiles + panneau de detail ------------- */
+.o_skybox_wh > .o_kanban_renderer.o_skybox_map_mode {
+    display: block !important;
+    padding: 0 !important;
+    overflow: hidden;
+}
+.o_skybox_map_layout {
+    display: flex;
+    gap: 12px;
+    height: 100%;
+    min-height: 0;
+    padding: 4px 16px 16px;
+}
+.o_skybox_map {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+.o_skybox_map_empty { margin: 24px auto; max-width: 360px; }
+
+/* Rangee (allee) */
+.o_skybox_aisle {
+    flex: none;
+    padding: 10px 12px 12px;
+    border: 1px solid var(--sk-line);
+    border-radius: 12px;
+    background-color: rgba(127, 127, 127, 0.07);
+}
+.o_skybox_aisle_head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.o_skybox_aisle_name {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.o_skybox_aisle_name > .fa { color: var(--sk-sign); }
+.o_skybox_aisle_stats {
+    font-size: 11.5px;
+    white-space: nowrap;
+    opacity: 0.7;
+}
+.o_skybox_slots {
+    display: grid;
+    /* Largeur fixe : les tuiles ne changent pas de taille quand le panneau
+       de detail s'ouvre ou se ferme. */
+    grid-template-columns: repeat(auto-fill, var(--sk-slot-width, 150px));
+    gap: 10px;
+}
+
+/* Tuile d'emplacement : liseré + teinte selon le colis le plus ancien */
+.o_skybox_slot {
+    --sk-slot: rgba(127, 127, 127, 0.45);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+    padding: 10px 11px 9px 14px;
+    border: 1px solid var(--sk-line);
+    border-radius: 10px;
+    background-image: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--sk-slot) 10%, transparent),
+        transparent 70%
+    );
+    color: inherit;
+    text-align: left;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    transition: box-shadow 0.15s ease, transform 0.15s ease, opacity 0.2s ease;
+}
+.o_skybox_slot::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 4px;
+    border-radius: 10px 0 0 10px;
+    background: var(--sk-slot);
+}
+
+/* Pastille d'alerte facon notification, coin haut droit */
+.o_skybox_slot_badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    z-index: 1;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border: 2px solid var(--sk-badge-ring, #fff);
+    border-radius: 999px;
+    background: #ff3b30;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 2px 6px rgba(255, 59, 48, 0.45);
+    animation: sk-badge-pop 0.3s ease-out;
+}
+@keyframes sk-badge-pop {
+    0%   { transform: scale(0); }
+    70%  { transform: scale(1.15); }
+    100% { transform: scale(1); }
+}
+.o_skybox_slot_fresh { --sk-slot: var(--sk-fresh); }
+.o_skybox_slot_warn  { --sk-slot: var(--sk-warn); }
+.o_skybox_slot_old   { --sk-slot: var(--sk-old); }
+.o_skybox_slot_empty {
+    border-style: dashed;
+    background-image: none;
+    box-shadow: none;
+}
+.o_skybox_slot_empty::before { background: rgba(127, 127, 127, 0.25); }
+.o_skybox_slot:hover {
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1);
+    transform: translateY(-2px);
+}
+.o_skybox_slot_selected {
+    box-shadow: 0 0 0 2px var(--sk-brand), 0 8px 18px rgba(0, 0, 0, 0.1);
+}
+.o_skybox_slot_match { box-shadow: 0 0 0 2px var(--sk-new); }
+.o_skybox_slot_selected.o_skybox_slot_match { box-shadow: 0 0 0 2px var(--sk-brand), 0 0 0 5px var(--sk-new-bg); }
+.o_skybox_slot_dim { opacity: 0.35; }
+
+/* Code + nombre de colis */
+.o_skybox_slot_top {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+.o_skybox_slot_code {
+    min-width: 0;
+    padding: 2px 8px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--sk-sign);
+    color: var(--sk-sign-ink);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.o_skybox_slot_ping {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: var(--sk-new);
+    animation: sk-ping 1.2s ease-out infinite;
+}
+@keyframes sk-ping {
+    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sk-new) 60%, transparent); }
+    100% { box-shadow: 0 0 0 7px transparent; }
+}
+.o_skybox_slot_count {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    margin-left: auto;
+    line-height: 1;
+}
+.o_skybox_slot_count_value {
+    font-size: 24px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+.o_skybox_slot_count_value small {
+    margin: 0 1px;
+    font-size: 14px;
+    opacity: 0.5;
+}
+.o_skybox_slot_count_label {
+    margin-top: 2px;
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.55;
+}
+.o_skybox_slot_empty .o_skybox_slot_count { opacity: 0.35; }
+
+/* Etagere : une boite par colis */
+.o_skybox_slot_shelf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 3px;
+    min-height: 18px;
+    padding-bottom: 3px;
+    border-bottom: 2px solid rgba(127, 127, 127, 0.3);
+}
+.o_skybox_box {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+}
+.o_skybox_box_marked {
+    outline: 2px solid var(--sk-new);
+    outline-offset: 1px;
+    animation: sk-ping 1.2s ease-out infinite;
+}
+.o_skybox_box_more {
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 12px;
+    opacity: 0.6;
+}
+.o_skybox_shelf_empty {
+    flex: 1;
+    height: 12px;
+    border-radius: 3px;
+    background: repeating-linear-gradient(-45deg, rgba(127, 127, 127, 0.2) 0 4px, transparent 4px 8px);
+}
+
+/* Plus ancien colis */
+.o_skybox_slot_foot {
+    display: flex;
+    min-height: 20px;
+}
+.o_skybox_slot_age,
+.o_skybox_slot_free {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.o_skybox_slot_age {
+    background: color-mix(in srgb, var(--sk-slot) 14%, transparent);
+    color: var(--sk-slot);
+}
+.o_skybox_slot_free {
+    background: var(--sk-fresh-bg);
+    color: var(--sk-fresh);
+}
+
+/* Panneau de detail : la zone ouverte, meme rendu qu'une colonne */
+.o_skybox_drawer {
+    display: flex;
+    flex: 0 0 340px;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--sk-line);
+    border-radius: 12px;
+    /* bg-100 (opaque) + voile des allees */
+    background-image: linear-gradient(rgba(127, 127, 127, 0.07), rgba(127, 127, 127, 0.07));
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    animation: sk-drawer 0.2s ease-out;
+}
+@keyframes sk-drawer {
+    from { opacity: 0; transform: translateX(16px); }
+    to   { opacity: 1; transform: none; }
+}
+.o_skybox_drawer_hint {
+    display: flex;
+    flex: 0 0 340px; /* meme largeur que le panneau : le plan ne bouge pas */
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    border: 2px dashed rgba(127, 127, 127, 0.3);
+    border-radius: 12px;
+    font-size: 12.5px;
+    text-align: center;
+    opacity: 0.6;
+}
+.o_skybox_drawer_hint > .fa { font-size: 24px; }
+.o_skybox_zone_close {
+    flex: none;
+    margin: -4px -6px -4px 0;
+    padding: 2px 6px;
+    color: inherit;
+    opacity: 0.6;
+}
+.o_skybox_zone_close:hover { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+    .o_skybox_slot_ping,
+    .o_skybox_slot_badge,
+    .o_skybox_drawer {
+        animation: none;
+    }
+}
+@media (max-width: 991.98px) {
+    .o_skybox_drawer_hint { display: none; }
+}
+@media (max-width: 767.98px) {
+    .o_skybox_map_layout { padding: 4px 10px 10px; }
+    .o_skybox_slots { --sk-slot-width: 132px; }
+    .o_skybox_drawer {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 20;
+        height: 75vh;
+        border-radius: 14px 14px 0 0;
+        box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.25);
+    }
+}
+
+/* --- Rappel colis anciens (stock_alert_service.js) ----------------
+   Notification Odoo standard (type danger) ; seulement une apparition et
+   une disparition discretes. */
+.o_notification.o_skybox_alert_notif {
+    animation: sk-an-in 0.2s ease-out both;
+}
+.o_notification.o_skybox_alert_notif.o_skybox_an_leaving {
+    overflow: hidden;
+    pointer-events: none;
+    animation: sk-an-out 0.25s ease-in forwards;
+}
+@keyframes sk-an-in {
+    from { opacity: 0; transform: translateX(12px); }
+    to   { opacity: 1; transform: none; }
+}
+@keyframes sk-an-out {
+    0%   { max-height: var(--sk-an-height, 200px); opacity: 1; }
+    50%  { max-height: var(--sk-an-height, 200px); opacity: 0; margin-bottom: 0.5rem; }
+    100% { max-height: 0; opacity: 0; margin-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .o_notification.o_skybox_alert_notif,
+    .o_notification.o_skybox_alert_notif.o_skybox_an_leaving {
+        animation-duration: 0.01s;
+    }
+}

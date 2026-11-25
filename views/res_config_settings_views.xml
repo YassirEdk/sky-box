@@ -32,6 +32,26 @@
                             <span class="ms-1">colis</span>
                         </setting>
                     </block>
+                    <block title="Stock" name="skybox_stock">
+                        <setting string="Anciennete des colis"
+                                 help="Menu Stock : recent (vert) avant le premier seuil, a surveiller (orange) jusqu'au second, ancien (rouge) au-dela.">
+                            <div class="mt-2">
+                                <span class="o_light_label">A surveiller a partir de</span>
+                                <field name="skybox_stock_warn_days" class="o_light_label mx-1" style="width: 4rem;"/>
+                                <span>jours</span>
+                            </div>
+                            <div class="mt-1">
+                                <span class="o_light_label">Ancien a partir de</span>
+                                <field name="skybox_stock_old_days" class="o_light_label mx-1" style="width: 4rem;"/>
+                                <span>jours</span>
+                            </div>
+                        </setting>
+                        <setting string="Alerte colis anciens"
+                                 help="Menu Stock : une pastille rouge sur chaque zone indique le nombre de colis en stock depuis au moins ce nombre de jours.">
+                            <field name="skybox_stock_alert_days" class="o_light_label" style="width: 6rem;"/>
+                            <span class="ms-1">jours</span>
+                        </setting>
+                    </block>
                     <block title="Mouvements d'entrepot" name="skybox_movements">
                         <setting string="Zones des etapes de preparation"
                                  help="Codes de zone envoyes a Skybox pour le picking, l'emballage, le quai, la sortie et l'isolement des colis abimes.">
@@ -46,6 +66,40 @@
                                 <field name="skybox_zone_dispatch" class="col-7"/>
                                 <label for="skybox_zone_exception" class="col-5 o_light_label"/>
                                 <field name="skybox_zone_exception" class="col-7"/>
+                            </div>
+                        </setting>
+                    </block>
+                    <block title="Transporteur Express" name="skybox_express">
+                        <setting string="Connexion a l'API Express"
+                                 help="Au packing (scan du packer dans l'app), le carton est cree chez Express : POST {URL}/shipments/create avec l'en-tete X-API-KEY.">
+                            <div class="row mt-2">
+                                <label for="skybox_express_url" class="col-5 o_light_label"/>
+                                <field name="skybox_express_url" class="col-7"/>
+                                <label for="skybox_express_api_key" class="col-5 o_light_label"/>
+                                <field name="skybox_express_api_key" class="col-7" password="True"/>
+                                <label for="skybox_express_currency" class="col-5 o_light_label"/>
+                                <field name="skybox_express_currency" class="col-7"/>
+                            </div>
+                        </setting>
+                        <setting string="Expediteur"
+                                 help="Adresse de l'expediteur envoyee a Express pour chaque carton.">
+                            <div class="row mt-2">
+                                <label for="skybox_express_sender_name" class="col-5 o_light_label"/>
+                                <field name="skybox_express_sender_name" class="col-7"/>
+                                <label for="skybox_express_sender_phone" class="col-5 o_light_label"/>
+                                <field name="skybox_express_sender_phone" class="col-7" placeholder="+212522000001"/>
+                                <label for="skybox_express_sender_email" class="col-5 o_light_label"/>
+                                <field name="skybox_express_sender_email" class="col-7"/>
+                                <label for="skybox_express_sender_address" class="col-5 o_light_label"/>
+                                <field name="skybox_express_sender_address" class="col-7"/>
+                                <label for="skybox_express_sender_city" class="col-5 o_light_label"/>
+                                <field name="skybox_express_sender_city" class="col-7"/>
+                                <label for="skybox_express_sender_state" class="col-5 o_light_label"/>
+                                <field name="skybox_express_sender_state" class="col-7"/>
+                                <label for="skybox_express_sender_country" class="col-5 o_light_label"/>
+                                <field name="skybox_express_sender_country" class="col-7"/>
+                                <label for="skybox_express_sender_zip" class="col-5 o_light_label"/>
+                                <field name="skybox_express_sender_zip" class="col-7"/>
                             </div>
                         </setting>
                     </block>

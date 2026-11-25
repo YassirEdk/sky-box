@@ -16,6 +16,7 @@
             </xpath>
             <xpath expr="//field[@name='usage']" position="before">
                 <field name="barcode" placeholder="Auto : nom de l'emplacement"/>
+                <field name="skybox_show_in_stock" invisible="usage != 'internal'"/>
             </xpath>
         </field>
     </record>
@@ -27,8 +28,65 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='complete_name']" position="after">
                 <field name="barcode" optional="show"/>
+                <field name="skybox_show_in_stock" optional="show" widget="boolean_toggle"/>
             </xpath>
         </field>
     </record>
+
+    <!-- Menu Skybox > Stock : tableau d'entrepot, une colonne par emplacement
+         (en-tete de zone + colis : voir static/src/js/stock_items_field.js) -->
+    <record id="view_location_kanban_skybox_stock" model="ir.ui.view">
+        <field name="name">stock.location.kanban.skybox.stock</field>
+        <field name="model">stock.location</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <kanban create="0" can_open="0" limit="500" class="o_skybox_stock_kanban" js_class="skybox_stock_kanban">
+                <field name="name"/>
+                <field name="complete_name"/>
+                <field name="skybox_stock_count"/>
+                <field name="skybox_alert_days"/>
+                <field name="skybox_warn_days"/>
+                <field name="skybox_old_days"/>
+                <templates>
+                    <t t-name="card" class="o_skybox_lane">
+                        <field name="skybox_stock_items" widget="skybox_stock_items" class="o_skybox_lane_field"/>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_location_search_skybox_stock" model="ir.ui.view">
+        <field name="name">stock.location.search.skybox.stock</field>
+        <field name="model">stock.location</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="complete_name" string="Emplacement"/>
+                <field name="warehouse_id"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_skybox_stock_locations" model="ir.actions.act_window">
+        <field name="name">Stock</field>
+        <field name="res_model">stock.location</field>
+        <field name="view_mode">kanban</field>
+        <field name="view_id" ref="view_location_kanban_skybox_stock"/>
+        <field name="search_view_id" ref="view_location_search_skybox_stock"/>
+        <field name="domain">[('usage', '=', 'internal'), ('skybox_show_in_stock', '=', True)]</field>
+        <field name="context">{'create': False, 'skybox_stock_sort': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun emplacement selectionne</p>
+            <p>Cochez "Afficher dans Stock" sur les emplacements (Inventaire &gt;
+               Configuration &gt; Emplacements) pour les voir ici.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_skybox_stock"
+              name="Stock"
+              parent="menu_skybox_root"
+              action="action_skybox_stock_locations"
+              sequence="17"/>
 
 </odoo>

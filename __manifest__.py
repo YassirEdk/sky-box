@@ -41,8 +41,11 @@ entrepots disponibles dans le module Inventory.
         'views/res_config_settings_views.xml',
         'views/skybox_movement_views.xml',
         'views/picker_log_views.xml',
+        'views/manifest_views.xml',
+        'views/print_job_views.xml',
         'data/preparation_order_data.xml',
         'data/parcel_last_update_init.xml',
+        'data/stock_flags_init.xml',
     ],
     'assets': {
         'web.assets_backend': [
@@ -50,6 +53,11 @@ entrepots disponibles dans le module Inventory.
             'skybox_custom/static/src/js/server_timezone.js',
             'skybox_custom/static/src/js/password_eye_field.js',
             'skybox_custom/static/src/xml/password_eye_field.xml',
+            'skybox_custom/static/src/js/stock_items_field.js',
+            'skybox_custom/static/src/xml/stock_items_field.xml',
+            'skybox_custom/static/src/js/stock_warehouse_board.js',
+            'skybox_custom/static/src/xml/stock_warehouse_board.xml',
+            'skybox_custom/static/src/js/stock_alert_service.js',
         ],
     },
     'installable': True,

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo import fields, models
+from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 from odoo.addons.base.models.res_partner import _tz_get
 
 from .skybox_event import DEFAULT_TIMEZONE, TIMEZONE_PARAM
@@ -21,6 +22,32 @@ class ResConfigSettings(models.TransientModel):
         help="Nombre de colis regroupes automatiquement dans un batch (vague "
              "de picking) des qu'assez de colis prets s'accumulent. "
              "0 = pas de creation automatique (batches crees a la main).")
+
+    skybox_stock_alert_days = fields.Integer(
+        string="Alerte colis anciens (jours)",
+        config_parameter='skybox.stock_alert_days', default=25,
+        help="Menu Stock : une pastille rouge sur chaque zone indique le "
+             "nombre de colis en stock depuis au moins ce nombre de jours.")
+
+    skybox_stock_warn_days = fields.Integer(
+        string="A surveiller a partir de (jours)",
+        config_parameter='skybox.stock_warn_days', default=7,
+        help="Menu Stock : un colis devient \"a surveiller\" (orange) apres "
+             "ce nombre de jours en stock.")
+    skybox_stock_old_days = fields.Integer(
+        string="Ancien a partir de (jours)",
+        config_parameter='skybox.stock_old_days', default=30,
+        help="Menu Stock : un colis devient \"ancien\" (rouge) apres ce "
+             "nombre de jours en stock.")
+
+    @api.constrains('skybox_stock_warn_days', 'skybox_stock_old_days')
+    def _check_skybox_stock_age_days(self):
+        for settings in self:
+            if settings.skybox_stock_warn_days < 1:
+                raise ValidationError("\"A surveiller\" doit etre d'au moins 1 jour.")
+            if settings.skybox_stock_old_days <= settings.skybox_stock_warn_days:
+                raise ValidationError(
+                    "\"Ancien\" doit etre superieur a \"A surveiller\" (en jours).")
 
     skybox_warehouse_code = fields.Char(
         string="Code entrepot",
@@ -49,3 +76,33 @@ class ResConfigSettings(models.TransientModel):
     skybox_zone_exception = fields.Char(
         string="Zone d'isolement", config_parameter='skybox.zone_exception',
         default='ISOLEMENT')
+
+    # Transporteur Express (creation des expeditions au packing).
+    skybox_express_url = fields.Char(
+        string="URL API Express", config_parameter='skybox.express_url',
+        default='https://medactisexpress.com/api-express',
+        help="Adresse de base de l'API Express (sans /shipments/create).")
+    skybox_express_api_key = fields.Char(
+        string="Cle API Express", config_parameter='skybox.express_api_key',
+        help="Envoyee dans l'en-tete X-API-KEY (format client.secret).")
+    skybox_express_currency = fields.Char(
+        string="Devise par defaut", config_parameter='skybox.express_currency',
+        default='MAD',
+        help="Devise envoyee si les articles du colis n'en ont pas.")
+    skybox_express_sender_name = fields.Char(
+        string="Nom", config_parameter='skybox.express_sender_name')
+    skybox_express_sender_phone = fields.Char(
+        string="Telephone", config_parameter='skybox.express_sender_phone')
+    skybox_express_sender_email = fields.Char(
+        string="Email", config_parameter='skybox.express_sender_email')
+    skybox_express_sender_address = fields.Char(
+        string="Adresse", config_parameter='skybox.express_sender_address')
+    skybox_express_sender_city = fields.Char(
+        string="Ville", config_parameter='skybox.express_sender_city')
+    skybox_express_sender_state = fields.Char(
+        string="Region", config_parameter='skybox.express_sender_state')
+    skybox_express_sender_country = fields.Char(
+        string="Pays", config_parameter='skybox.express_sender_country',
+        default='Morocco')
+    skybox_express_sender_zip = fields.Char(
+        string="Code postal", config_parameter='skybox.express_sender_zip')

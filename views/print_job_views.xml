@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Imprimantes -->
+    <record id="view_skybox_printer_list" model="ir.ui.view">
+        <field name="name">skybox.printer.list</field>
+        <field name="model">skybox.printer</field>
+        <field name="arch" type="xml">
+            <list string="Imprimantes">
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="is_default"/>
+                <field name="test_mode"/>
+                <field name="agent_online" widget="boolean"/>
+                <field name="last_seen"/>
+                <field name="pending_count"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_skybox_printer_form" model="ir.ui.view">
+        <field name="name">skybox.printer.form</field>
+        <field name="model">skybox.printer</field>
+        <field name="arch" type="xml">
+            <form string="Imprimante">
+                <header>
+                    <button name="action_print_test" string="Imprimer une page de test"
+                            type="object" class="btn-primary" icon="fa-print"/>
+                    <button name="action_toggle_test_mode" string="Activer le mode test"
+                            type="object" icon="fa-flask" invisible="test_mode"/>
+                    <button name="action_toggle_test_mode" string="Desactiver le mode test"
+                            type="object" icon="fa-flask" class="btn-warning" invisible="not test_mode"/>
+                    <button name="action_regenerate_token" string="Nouveau jeton"
+                            type="object" groups="base.group_system"
+                            confirm="L'ancien jeton ne marchera plus : il faudra mettre le nouveau dans l'agent. Continuer ?"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Agent connecte" bg_color="text-bg-success"
+                            invisible="not agent_online"/>
+                    <widget name="web_ribbon" title="Agent hors ligne" bg_color="text-bg-danger"
+                            invisible="agent_online"/>
+                    <div class="alert alert-warning" role="alert" invisible="not test_mode">
+                        <strong>Mode test :</strong> rien n'est imprime. L'agent enregistre les
+                        PDF sur le PC, dans le dossier <code>etiquettes_test</code> (le chemin
+                        exact apparait dans l'onglet Impressions).
+                    </div>
+                    <group>
+                        <group>
+                            <field name="name" placeholder="Poste emballage 1"/>
+                            <field name="is_default"/>
+                            <field name="test_mode" readonly="1"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="agent_online"/>
+                            <field name="last_seen"/>
+                            <field name="pending_count"/>
+                        </group>
+                    </group>
+                    <group string="Agent d'impression" groups="base.group_system">
+                        <field name="token" widget="CopyClipboardChar"/>
+                    </group>
+                    <div class="alert alert-info" role="status" groups="base.group_system">
+                        Sur le PC relie a l'imprimante, lancez
+                        <code>agent/skybox_print_agent.py --url &lt;adresse Odoo&gt; --token &lt;jeton&gt; --printer "&lt;nom de l'imprimante&gt;"</code>
+                        (bouton <strong>Activer le mode test</strong> pour tester sans imprimer).
+                    </div>
+                    <notebook>
+                        <page string="Packers" name="users">
+                            <field name="user_ids" widget="many2many_tags"/>
+                        </page>
+                        <page string="Impressions" name="jobs">
+                            <field name="job_ids" readonly="1">
+                                <list limit="20">
+                                    <field name="create_date"/>
+                                    <field name="name"/>
+                                    <field name="state" widget="badge"
+                                           decoration-success="state == 'done'"
+                                           decoration-danger="state == 'error'"
+                                           decoration-info="state in ('pending', 'printing')"/>
+                                    <field name="message"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_skybox_printer" model="ir.actions.act_window">
+        <field name="name">Imprimantes</field>
+        <field name="res_model">skybox.printer</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Etiquettes a imprimer -->
+    <record id="view_skybox_print_job_list" model="ir.ui.view">
+        <field name="name">skybox.print.job.list</field>
+        <field name="model">skybox.print.job</field>
+        <field name="arch" type="xml">
+            <list string="Etiquettes" create="false">
+                <field name="create_date" string="Demande le"/>
+                <field name="name"/>
+                <field name="order_id"/>
+                <field name="printer_id"/>
+                <field name="requested_by" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'done'"
+                       decoration-danger="state == 'error'"
+                       decoration-info="state in ('pending', 'printing')"/>
+                <field name="attempts" optional="hide"/>
+                <field name="done_at" optional="show"/>
+                <field name="message" optional="show"/>
+                <button name="action_retry" string="Reimprimer" type="object" icon="fa-repeat"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_skybox_print_job_form" model="ir.ui.view">
+        <field name="name">skybox.print.job.form</field>
+        <field name="model">skybox.print.job</field>
+        <field name="arch" type="xml">
+            <form string="Etiquette" create="false">
+                <header>
+                    <button name="action_retry" string="Reimprimer" type="object" icon="fa-repeat"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="order_id"/>
+                            <field name="printer_id"/>
+                            <field name="pdf" filename="filename"/>
+                            <field name="filename" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="requested_by"/>
+                            <field name="claimed_at"/>
+                            <field name="done_at"/>
+                            <field name="attempts"/>
+                            <field name="message"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_skybox_print_job_search" model="ir.ui.view">
+        <field name="name">skybox.print.job.search</field>
+        <field name="model">skybox.print.job</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="order_id"/>
+                <field name="printer_id"/>
+                <filter name="todo" string="En attente"
+                        domain="[('state', 'in', ('pending', 'printing'))]"/>
+                <filter name="errors" string="Erreurs" domain="[('state', '=', 'error')]"/>
+                <group expand="0" string="Regrouper par">
+                    <filter name="group_printer" string="Imprimante" context="{'group_by': 'printer_id'}"/>
+                    <filter name="group_state" string="Statut" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_skybox_print_job" model="ir.actions.act_window">
+        <field name="name">Etiquettes</field>
+        <field name="res_model">skybox.print.job</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Imprimante du packer sur la fiche utilisateur -->
+    <record id="view_users_form_skybox_printer" model="ir.ui.view">
+        <field name="name">res.users.form.skybox.printer</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Skybox - Impression" name="skybox_printer">
+                    <group>
+                        <field name="skybox_printer_id"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <menuitem id="menu_skybox_print_job"
+              name="Etiquettes"
+              parent="menu_skybox_shipping"
+              action="action_skybox_print_job"
+              sequence="20"/>
+
+    <menuitem id="menu_skybox_printer"
+              name="Imprimantes"
+              parent="menu_skybox_configuration"
+              action="action_skybox_printer"
+              sequence="30"/>
+
+</odoo>

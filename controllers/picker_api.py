@@ -4,7 +4,6 @@ from odoo.exceptions import UserError
 from odoo.http import request
 
 from .main import SkyboxLoginController
-from ..models.preparation_order import REASSIGN_STATES
 
 # Etapes que le picker peut faire depuis l'app (Expedie reste dans Odoo).
 STEP_ACTIONS = {
@@ -120,6 +119,7 @@ class SkyboxPickerApi(SkyboxLoginController):
         """Ordres de preparation en cours du picker connecte, avec leurs
         colis ("lines") et les etapes possibles ("next_steps").
         Les statuts se renvoient ensuite avec POST /skybox/api/order/step.
+        Un batch dont tous les colis sont preleves (Picked) n'est plus renvoye.
 
         En-tete: Authorization: Bearer <access_token>
         Corps JSON (optionnel): {"state": "new"}
@@ -130,7 +130,7 @@ class SkyboxPickerApi(SkyboxLoginController):
         if error:
             return error
         env = self._agent_env(user)
-        domain = [('agent_id', '=', user.id), ('state', 'in', REASSIGN_STATES)]
+        domain = env['skybox.preparation.order']._picker_orders_domain(user)
         if kwargs.get('state'):
             domain.append(('state', '=', kwargs['state']))
         orders = env['skybox.preparation.order'].search(domain, order='id')
@@ -234,6 +234,64 @@ class SkyboxPickerApi(SkyboxLoginController):
             'failed': len(results) - len(done),
             'orders': results,
         }
+
+    @http.route('/skybox/api/pack', type='json', auth='public',
+                methods=['POST'], csrf=False)
+    def api_pack(self, **kwargs):
+        """Packer : scan d'un ordre picke -> Packed + creation du carton chez
+        Express (transporteur).
+
+        En-tete: Authorization: Bearer <access_token>
+        Corps JSON attendu:
+            {"code": "<Skybill, n° d'ordre, reference ou tracking d'un colis>",
+             "carton_code": "CTN-0001"}
+        (ou {"order_id": 12, "carton_code": "..."})
+        Une etiquette par colis : un ordre de commande groupee part avec son
+        propre Skybill (scanner le Skybill SBC du groupe est refuse). Deja
+        envoye a Express : renvoie le meme numero de suivi (pas de doublon).
+        En cas d'echec Express, l'ordre reste Packed : rescanner pour
+        reessayer. express.label_pdf_base64 : l'etiquette (PDF), aussi
+        envoyee a l'imprimante du packer.
+        """
+        user, error = self._agent(kwargs)
+        if error:
+            return error
+        env = self._agent_env(user)
+        Order = env['skybox.preparation.order']
+        if kwargs.get('order_id'):
+            order = Order.browse(int(kwargs['order_id'])).exists()
+        else:
+            code = kwargs.get('code') or kwargs.get('skybill') or kwargs.get('order')
+            if not (code or '').strip():
+                return {'success': False, 'error': 'missing_code'}
+            order = Order._express_find(code)
+        if not order or order.is_batch:
+            return {'success': False, 'error': 'order_not_found'}
+        carton = (kwargs.get('carton_code') or kwargs.get('package_code') or '').strip()
+        try:
+            with request.env.cr.savepoint():
+                sent = order._express_pack(carton or False)
+        except UserError as e:
+            order.invalidate_recordset()
+            return {'success': False, 'error': 'pack_refused',
+                    'message': str(e), 'state': order.state,
+                    'order_id': order.id, 'order': order.name}
+        result = dict(self._order_summary(order),
+                      success=sent,
+                      package_code=order.package_code or None,
+                      express={
+                          'state': order.express_state or None,
+                          'tracking_number': order.express_tracking_number or None,
+                          'message': order.express_message or None,
+                          'label_filename': order.express_label_filename or None,
+                          'label_pdf_base64': (
+                              order.express_label.decode()
+                              if isinstance(order.express_label, bytes)
+                              else order.express_label) or None,
+                      })
+        if not sent:
+            result.update(error='express_failed', message=order.express_message)
+        return result
 
     def _scan_line(self, order, item):
         """Etat de prelevement d'un colis de l'ordre (passe un ordre Nouveau
