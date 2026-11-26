@@ -837,8 +837,8 @@ class SkyboxPreparationOrder(models.Model):
                 if tracking else False,
                 'skybill_number': item.get('skybillNumber') or False,
                 'current_bag_code': item.get('currentBagCode') or False,
-                'bag_id': Package._skybox_find_or_create(
-                    item.get('currentBagCode'), create=False).id,
+                'bag_id': Package._skybox_find(
+                    item.get('currentBagCode')).id,
                 'zone_code': loc.get('zoneCode') or False,
                 'aisle_code': loc.get('aisleCode') or False,
                 'rack_code': loc.get('rackCode') or False,
@@ -864,14 +864,18 @@ class SkyboxPreparationOrder(models.Model):
             'partner_id': partner.id if partner else False,
             'ship_to_name': ship_to.get('name') or False,
             'ship_to_phone': ship_to.get('phone') or False,
-            'ship_to_address': ship_to.get('addressLine') or False,
+            # Skybox (contrat v2) : addressLine1 (+ addressLine, meme valeur),
+            # stateRegion pour la region.
+            'ship_to_address': (ship_to.get('addressLine1') or ship_to.get('addressLine')
+                                or False),
             'ship_to_city': ship_to.get('city') or False,
             'ship_to_country_id': country.id,
             # Complements pour le transporteur Express (si Skybox les envoie).
             'ship_to_email': ship_to.get('email') or False,
             'ship_to_address2': ship_to.get('addressLine2') or False,
-            'ship_to_state': (ship_to.get('state') or ship_to.get('region')
-                              or ship_to.get('province') or False),
+            'ship_to_state': (ship_to.get('stateRegion') or ship_to.get('state')
+                              or ship_to.get('region') or ship_to.get('province')
+                              or False),
             'ship_to_zip': str(ship_to.get('postalCode') or ship_to.get('postCode')
                                or ship_to.get('zipCode') or ship_to.get('zip') or '') or False,
             'total_parcels': to_int(totals.get('parcelCount')),
@@ -1273,7 +1277,10 @@ class SkyboxPreparationOrder(models.Model):
         for order in self:
             if not order.package_code:
                 order.package_code = order.reference
-        return self._go_to('packed')
+        res = self._go_to('packed')
+        # Emballe : les colis sortent de leur bag de picking.
+        self.line_ids.filtered('picking_bag_id').write({'picking_bag_id': False})
+        return res
 
     def action_ready(self):
         self._check_open()
@@ -1500,6 +1507,23 @@ class SkyboxPreparationOrder(models.Model):
             })
         return True
 
+    def _alert_managers(self, message):
+        """Activite "A faire" pour les responsables Skybox : un envoi refuse
+        par Skybox demande une action humaine."""
+        self.ensure_one()
+        group = self.env.ref('skybox_custom.group_skybox_manager',
+                             raise_if_not_found=False)
+        users = group.sudo().users.filtered('active') if group else self.env['res.users']
+        todo = self.env.ref('mail.mail_activity_data_todo', raise_if_not_found=False)
+        for user in users[:5]:
+            try:
+                self.sudo().activity_schedule(
+                    activity_type_id=todo.id if todo else False,
+                    summary="Envoi Skybox refuse",
+                    note=message, user_id=user.id)
+            except Exception:  # noqa: BLE001
+                _logger.exception("Skybox : alerte responsable impossible (%s)", self.name)
+
     def _status_payload(self, status):
         self.ensure_one()
         payload = {
@@ -1557,8 +1581,10 @@ class SkyboxPreparationOrder(models.Model):
             body = response.json()
         except ValueError:
             body = {}
+        if not isinstance(body, dict):
+            body = {}
         code = response.status_code
-        message = (body.get('message') or '') if isinstance(body, dict) else ''
+        message = body.get('message') or ''
         if 200 <= code < 300:
             self.write({
                 'sync_state': 'sent', 'pending_status': False,
@@ -1567,7 +1593,7 @@ class SkyboxPreparationOrder(models.Model):
                     status, " (deja recu)" if body.get('duplicate') else ''),
             })
             return
-        err = (body.get('errorCode') or body.get('code')) if isinstance(body, dict) else None
+        err = body.get('errorCode') or body.get('code')
         if code == 409 and err == 'ORDER_CANCELLED':
             # Ordre annule ou en cours d'annulation chez Skybox : l'etape
             # reste a envoyer (reprise si l'annulation est refusee) et
@@ -1588,17 +1614,19 @@ class SkyboxPreparationOrder(models.Model):
             self.message_post(body=vals['sync_message'])
             return
         if code in (400, 404, 409):
-            # Refus definitif de Skybox : l'ordre passe en Annule.
+            # Refus definitif de Skybox : l'ordre n'est PAS annule (un payload
+            # refuse, un bug, ne doit pas annuler une vraie commande client).
+            # Envoi en Erreur, etape gardee (bouton Renvoyer apres correction),
+            # responsables alertes.
             extra = (" (etat Skybox: %s)" % body.get('current')
-                     if isinstance(body, dict) and body.get('current') else '')
+                     if body.get('current') else '')
             reason = "Envoi %s refuse par Skybox - HTTP %s %s : %s%s" % (
                 status, code, err or '', message, extra)
             self.write({
-                'state': 'cancelled', 'cancelled_at': now, 'cancel_reason': reason,
-                'sync_state': 'error', 'pending_status': False, 'sync_date': now,
-                'sync_message': reason,
+                'sync_state': 'error', 'sync_date': now, 'sync_message': reason,
             })
             self.message_post(body=reason)
+            self._alert_managers(reason)
             return
         # 401 / 5xx : passager, on garde l'etape a envoyer.
         self.write({
@@ -1653,6 +1681,12 @@ class SkyboxPreparationOrderLine(models.Model):
     skybill_number = fields.Char(string="Skybill")
     current_bag_code = fields.Char(string="Bag actuel")
     bag_id = fields.Many2one(comodel_name='stock.quant.package', string="Bag (Odoo)")
+    # Bag ou le colis preleve a ete mis pour le picking (bouton "Mettre dans
+    # un bag" du batch, ex. PICKING-01). Vide quand l'ordre est emballe :
+    # le colis quitte alors le bag pour son carton.
+    picking_bag_id = fields.Many2one(
+        comodel_name='stock.quant.package', string="Bag du picking",
+        index=True, copy=False)
     zone_code = fields.Char(string="Zone")
     aisle_code = fields.Char(string="Allee")
     rack_code = fields.Char(string="Rack")

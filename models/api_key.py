@@ -2,6 +2,7 @@
 import hmac
 import logging
 import secrets
+from datetime import timedelta
 
 import requests
 
@@ -11,6 +12,9 @@ from odoo.exceptions import ValidationError
 from .skybox_event import format_skybox_datetime
 
 _logger = logging.getLogger(__name__)
+
+# Derniere utilisation d'une cle : ecrite au plus une fois par intervalle.
+TOUCH_SECONDS = 60
 
 
 class SkyboxApiKey(models.Model):
@@ -96,9 +100,9 @@ class SkyboxApiKey(models.Model):
     def _request_matches(self, headers, args):
         """Verifie que la requete entrante porte cette cle (selon auth_type)."""
         self.ensure_one()
-        if self.auth_type == 'none':
-            return True
-        if not self.key:
+        # Une requete entrante doit toujours porter la cle : "Aucune" sur une
+        # cle My API ouvrirait /skybox/events et /skybox/bag/* a tout le monde.
+        if self.auth_type == 'none' or not self.key:
             return False
         provided = ''
         if self.auth_type == 'bearer':
@@ -118,9 +122,19 @@ class SkyboxApiKey(models.Model):
         for rec in self.search([('api_type', '=', 'my_api'),
                                 ('active', '=', True)]):
             if rec._request_matches(headers, args):
-                rec.last_used = fields.Datetime.now()
+                rec._touch()
                 return rec
         return self.browse()
+
+    def _touch(self):
+        """Derniere utilisation, ecrite au plus une fois par minute : les
+        appels simultanes partagent la meme cle et ne doivent pas se
+        bloquer sur sa ligne (conflit -> requete rejouee par Odoo)."""
+        now = fields.Datetime.now()
+        stale = self.filtered(lambda k: not k.last_used
+                              or now - k.last_used >= timedelta(seconds=TOUCH_SECONDS))
+        if stale:
+            stale.last_used = now
 
     def write(self, vals):
         # Reinitialiser le statut uniquement quand la cle ou l'URL change.
@@ -150,6 +164,15 @@ class SkyboxApiKey(models.Model):
             if rec.api_type == 'api_externe' and not rec.key:
                 raise ValidationError(
                     "Une API externe doit avoir une cle.")
+
+    @api.constrains('api_type', 'auth_type')
+    def _check_auth_type(self):
+        for rec in self:
+            if rec.api_type == 'my_api' and rec.auth_type == 'none':
+                raise ValidationError(
+                    "Une cle My API doit exiger une authentification "
+                    "(Bearer, en-tete ou parametre d'URL) : 'Aucune' laisserait "
+                    "n'importe qui appeler Odoo.")
 
     def action_generate_key(self):
         """My API : (re)genere la cle a communiquer au programme externe."""
@@ -205,8 +228,15 @@ class SkyboxApiKey(models.Model):
         "API externe" active dont l'URL pointe vers /v1/integrations/wms/."""
         keys = self.search([('api_type', '=', 'api_externe'),
                             ('active', '=', True), ('url', '!=', False)])
-        key = (keys.filtered(lambda k: '/v1/integrations/wms/' in k.url)[:1]
-               or keys.filtered(lambda k: '/v1/' in k.url)[:1])
+        candidates = (keys.filtered(lambda k: '/v1/integrations/wms/' in k.url)
+                      or keys.filtered(lambda k: '/v1/' in k.url))
+        key = candidates[:1]
+        if len(candidates) > 1:
+            _logger.warning(
+                "Skybox : %s cles API externes actives correspondent a l'URL "
+                "Skybox, utilisation de '%s' (%s). Archivez les autres pour "
+                "eviter un envoi vers le mauvais serveur.",
+                len(candidates), key.name, key.url)
         if not key:
             return self.browse(), ''
         return key, key.url.split('/v1/')[0].rstrip('/')

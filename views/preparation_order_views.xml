@@ -218,6 +218,9 @@
                     <button name="action_batch_done" string="Batch termine" type="object"
                             class="btn-primary" invisible="not is_batch or state not in ('new', 'picking')"
                             confirm="Marquer tous les colis de ce batch comme preleves ? Les ordres Skybox concernes passeront en Picked."/>
+                    <button name="action_batch_put_in_bag" string="Mettre dans un bag" type="object"
+                            icon="fa-shopping-bag" class="btn-secondary"
+                            invisible="not is_batch or state == 'cancelled'"/>
                     <button name="action_batch_cancel" string="Annuler le batch" type="object"
                             class="btn-secondary" invisible="not is_batch or state in ('done', 'cancelled')"
                             confirm="Annuler ce batch ? Ses colis non preleves pourront etre regroupes a nouveau."/>
@@ -243,9 +246,16 @@
                     <button name="action_resend" string="Renvoyer a Skybox" type="object"
                             invisible="not pending_status"/>
                     <field name="express_tracking_number" invisible="1"/>
+                    <field name="express_pending" invisible="1"/>
+                    <field name="express_legacy_multi" invisible="1"/>
+                    <button name="action_express_redo_per_parcel" type="object"
+                            string="Refaire l'envoi Express par colis" icon="fa-scissors"
+                            class="btn-warning" invisible="not express_legacy_multi"
+                            groups="skybox_custom.group_skybox_manager,skybox_custom.group_skybox_admin"
+                            confirm="Cet ordre a UNE seule expedition Express pour plusieurs colis (une etiquette pour plusieurs colis : interdit). Avez-vous annule cette expedition chez Express ? Elle sera effacee d'Odoo, puis chaque colis sera envoye avec sa propre etiquette (bouton Envoyer a Express, ou scan du packer)."/>
                     <button name="action_send_express" string="Envoyer a Express" type="object"
                             icon="fa-truck"
-                            invisible="is_batch or express_tracking_number or state not in ('packed', 'ready', 'dispatched')"/>
+                            invisible="is_batch or not express_pending or state not in ('packed', 'ready', 'dispatched')"/>
                     <button name="action_print_label" string="Imprimer l'etiquette" type="object"
                             icon="fa-print" invisible="is_batch or not express_tracking_number"/>
                     <button name="action_reset_new" string="Remettre en Nouveau" type="object"
@@ -411,6 +421,18 @@
                                            decoration-bf="wh_location_id"
                                            decoration-warning="not wh_location_id"/>
                                     <field name="weight" readonly="1"/>
+                                    <field name="express_state" optional="show" widget="badge"
+                                           decoration-success="express_state == 'sent'"
+                                           decoration-danger="express_state == 'error'"
+                                           column_invisible="parent.is_batch or parent.is_group"/>
+                                    <field name="express_tracking_number" optional="show"
+                                           column_invisible="parent.is_batch or parent.is_group"/>
+                                    <field name="express_message" optional="hide"
+                                           column_invisible="parent.is_batch or parent.is_group"/>
+                                    <field name="express_label" filename="express_label_filename"
+                                           widget="binary" optional="show"
+                                           column_invisible="parent.is_batch or parent.is_group"/>
+                                    <field name="express_label_filename" column_invisible="1"/>
                                     <field name="length_cm" optional="hide" readonly="1"/>
                                     <field name="width_cm" optional="hide" readonly="1"/>
                                     <field name="height_cm" optional="hide" readonly="1"/>

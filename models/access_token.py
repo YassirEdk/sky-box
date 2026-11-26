@@ -12,6 +12,8 @@ class SkyboxAccessToken(models.Model):
 
     # Duree de vie glissante du jeton (prolongee a chaque utilisation).
     TTL_MINUTES = 5
+    # Prolongation ecrite au plus une fois par intervalle (voir _validate).
+    TOUCH_SECONDS = 30
 
     token = fields.Char(
         string="Jeton", required=True, index=True, copy=False, readonly=True,
@@ -56,8 +58,13 @@ class SkyboxAccessToken(models.Model):
         now = fields.Datetime.now()
         if not rec or (rec.expiry and rec.expiry < now):
             return self.browse()
-        # Expiration glissante.
-        rec.write({'last_used': now, 'expiry': now + timedelta(minutes=self.TTL_MINUTES)})
+        # Expiration glissante. Ecriture limitee a une toutes les
+        # TOUCH_SECONDS : deux appels simultanes de la meme app ne se
+        # disputent plus la ligne du jeton (conflit de serialisation -> Odoo
+        # rejoue toute la requete, y compris les appels Express / Skybox).
+        if not rec.last_used or now - rec.last_used >= timedelta(seconds=self.TOUCH_SECONDS):
+            rec.write({'last_used': now,
+                       'expiry': now + timedelta(minutes=self.TTL_MINUTES)})
         return rec
 
     @api.model
@@ -71,3 +78,5 @@ class SkyboxAccessToken(models.Model):
                      note="Session expiree (inactif depuis plus de %s minutes)"
                           % self.TTL_MINUTES, date=token.expiry)
         expired.write({'active': False})
+        # Menage des verrous API (meme cron, toutes les minutes).
+        self.env['skybox.api.lock'].sudo()._gc()

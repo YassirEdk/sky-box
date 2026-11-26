@@ -25,6 +25,8 @@ _logger = logging.getLogger(__name__)
 
 BATCH_PATH = "/v1/integrations/wms/warehouse-movements/batch"
 BATCH_MAX = 500
+# Refus definitif du lot entier (payload invalide) : isoler le mouvement fautif.
+PERMANENT_HTTP_CODES = (400, 404, 409, 413, 422)
 
 MOVEMENT_TYPES = [
     ('STORED', "Rangement en stock"),
@@ -129,6 +131,8 @@ class SkyboxMovement(models.Model):
 
     @api.model
     def _next_sequence(self, tracking_number):
+        # Deux mouvements simultanes du meme colis : jamais le meme numero.
+        self.env['skybox.api.lock'].sudo()._acquire('skybox.movement.seq', tracking_number)
         last = self.sudo().search([('tracking_number', '=', tracking_number)],
                                   order='sequence_number desc', limit=1)
         return (last.sequence_number or 0) + 1
@@ -227,22 +231,35 @@ class SkyboxMovement(models.Model):
 
     @api.model
     def _send_pending(self):
-        """Envoie les mouvements 'A envoyer' par lots de 500, dans l'ordre."""
+        """Envoie les mouvements 'A envoyer' par lots de 500, dans l'ordre.
+        Les lignes sont verrouillees (SKIP LOCKED) : l'envoi apres commit et
+        le cron ne prennent jamais les memes mouvements en meme temps."""
         key, base = self.env['skybox.api.key']._skybox_wms_base()
-        pending = self.search([('state', '=', 'pending')], order='id', limit=BATCH_MAX)
+        self.env.cr.execute("""
+            SELECT id FROM skybox_movement WHERE state = 'pending'
+             ORDER BY id LIMIT %s FOR UPDATE SKIP LOCKED""", [BATCH_MAX])
+        pending = self.browse([r[0] for r in self.env.cr.fetchall()])
         if not pending:
             return
-        now = fields.Datetime.now()
         if not key:
             pending.write({'message': "Aucune API externe Skybox configuree "
                                       "(Configuration > API management)."})
             return
+        self._send_batch(pending, key, base)
+
+    @api.model
+    def _send_batch(self, movements, key, base):
+        """POST d'un lot. Lot entier refuse (4xx definitif) : les mouvements
+        sont renvoyes un par un pour isoler le fautif, qui passe en Refuse ;
+        les autres partent (plus de blocage de toute la file par un seul
+        mouvement invalide)."""
+        now = fields.Datetime.now()
         auth_headers, params = key._build_request()
         headers = {'Content-Type': 'application/json'}
         headers.update(auth_headers)
-        payloads = [m._payload() for m in pending]
+        payloads = [m._payload() for m in movements]
         url = base + BATCH_PATH
-        for rec, payload in zip(pending, payloads):
+        for rec, payload in zip(movements, payloads):
             rec.attempts += 1
             rec.request_json = "POST %s\n%s" % (url, _dump(payload))
         try:
@@ -251,24 +268,35 @@ class SkyboxMovement(models.Model):
                 headers=headers, params=params, timeout=30)
         except Exception as exc:  # noqa: BLE001
             _logger.warning("Skybox mouvements : %s", exc)
-            pending.write({'message': "Skybox injoignable, nouvel essai automatique: %s" % exc,
-                           'response_code': 0, 'response_json': str(exc)})
+            movements.write({'message': "Skybox injoignable, nouvel essai automatique: %s" % exc,
+                             'response_code': 0, 'response_json': str(exc)})
             return
         try:
             body = response.json()
         except ValueError:
             body = {}
         code = response.status_code
-        if code != 200 or not isinstance(body, dict):
+        if not (200 <= code < 300) or not isinstance(body, dict):
             err = (body.get('code') or body.get('error')) if isinstance(body, dict) else ''
             msg = (body.get('message') or '') if isinstance(body, dict) else ''
-            # 401 / 5xx / reseau : passager, on garde 'A envoyer'.
-            pending.write({'message': "HTTP %s %s %s, nouvel essai automatique."
-                                      % (code, err or '', msg or response.reason),
-                           'response_code': code,
-                           'response_json': _dump(body) if body else response.text})
+            detail = "HTTP %s %s %s" % (code, err or '', msg or response.reason)
+            raw = _dump(body) if body else response.text
+            if code in PERMANENT_HTTP_CODES:
+                if len(movements) > 1:
+                    _logger.warning("Skybox mouvements : lot de %s refuse (%s), "
+                                    "renvoi un par un", len(movements), detail)
+                    for rec in movements:
+                        self._send_batch(rec, key, base)
+                    return
+                movements.write({'state': 'refused', 'error_code': err or str(code),
+                                 'message': detail, 'response_code': code,
+                                 'response_json': raw})
+                return
+            # 401 / 403 / 429 / 5xx : passager, on garde 'A envoyer'.
+            movements.write({'message': "%s, nouvel essai automatique." % detail,
+                             'response_code': code, 'response_json': raw})
             return
-        by_ref = {m.movement_ref: m for m in pending}
+        by_ref = {m.movement_ref: m for m in movements}
         for result in body.get('results') or []:
             rec = by_ref.get(result.get('movementId'))
             if not rec:

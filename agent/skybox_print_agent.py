@@ -59,6 +59,10 @@ SUMATRA_PATHS = [
 ]
 
 
+class TokenRejected(RuntimeError):
+    """Odoo refuse le jeton de l'imprimante (401)."""
+
+
 class OdooClient:
     def __init__(self, url, token, db=None, timeout=30):
         self.url = url.rstrip('/')
@@ -86,8 +90,11 @@ class OdooClient:
             except ValueError:
                 payload = {}
             if e.code == 401:
-                raise SystemExit("Jeton refuse par Odoo (401) : verifiez --token "
-                                 "(Skybox > Configuration > Imprimantes).")
+                # Pas d'arret : jeton regenere ou imprimante archivee, l'agent
+                # reessaie (de plus en plus lentement) au lieu de devoir etre
+                # relance a la main sur le PC.
+                raise TokenRejected("Jeton refuse par Odoo (401) : verifiez --token "
+                                    "(Skybox > Configuration > Imprimantes).")
             raise RuntimeError("HTTP %s : %s" % (e.code, payload or e.reason))
 
     def jobs(self):
@@ -190,16 +197,28 @@ def print_pdf(path, args):
 
 
 _REPORTS = []
+# Confirmation perdue = etiquette reimprimee par Odoo apres quelques minutes :
+# on reessaie plusieurs fois avant d'abandonner.
+REPORT_RETRIES = (2, 5, 10, 20, 40)
 
 
 def report(client, job_id, success, message):
     """Confirmation a Odoo en arriere-plan : l'agent repart tout de suite
     chercher l'etiquette suivante."""
     def run():
-        try:
-            client.done(job_id, success, message)
-        except (urllib.error.URLError, RuntimeError, OSError, ValueError) as e:
-            log.warning("Job %s : confirmation a Odoo impossible (%s)", job_id, e)
+        for attempt, wait in enumerate((0,) + REPORT_RETRIES):
+            if wait:
+                time.sleep(wait)
+            try:
+                client.done(job_id, success, message)
+                return
+            except (urllib.error.URLError, RuntimeError, OSError, ValueError) as e:
+                log.warning("Job %s : confirmation a Odoo impossible (%s), essai %s/%s",
+                            job_id, e, attempt + 1, len(REPORT_RETRIES) + 1)
+        log.error("Job %s : confirmation abandonnee, Odoo le redonnera "
+                  "(risque de double impression)", job_id)
+    # Les confirmations terminees ne sont plus gardees en memoire.
+    _REPORTS[:] = [t for t in _REPORTS if t.is_alive()]
     thread = threading.Thread(target=run, daemon=True)
     thread.start()
     _REPORTS.append(thread)

@@ -3,7 +3,7 @@ from odoo import fields, http
 from odoo.exceptions import UserError
 from odoo.http import request
 
-from .main import SkyboxLoginController
+from .main import SkyboxLoginController, _to_id
 
 # Etapes que le picker peut faire depuis l'app (Expedie reste dans Odoo).
 STEP_ACTIONS = {
@@ -33,7 +33,8 @@ class SkyboxPickerApi(SkyboxLoginController):
         if not order_id and not name:
             return None, {'success': False, 'error': 'missing_order'}
         if order_id:
-            order = Order.browse(int(order_id)).exists()
+            order_id = _to_id(order_id)
+            order = Order.browse(order_id).exists() if order_id else Order
         else:
             order = Order.search(['|', ('name', '=', name),
                                   ('reference', '=', name)], limit=1)
@@ -126,7 +127,7 @@ class SkyboxPickerApi(SkyboxLoginController):
         Sert aussi de "heartbeat" : l'appeler chaque minute garde le picker
         dans le cycle d'affectation.
         """
-        user, error = self._agent(kwargs)
+        user, error = self._agent(kwargs, 'picker')
         if error:
             return error
         env = self._agent_env(user)
@@ -147,7 +148,7 @@ class SkyboxPickerApi(SkyboxLoginController):
 
         Corps JSON: {"order_id": 12} ou {"order": "PO-0001"}
         """
-        user, error = self._agent(kwargs)
+        user, error = self._agent(kwargs, 'picker')
         if error:
             return error
         order, error = self._order_for(user, kwargs)
@@ -164,7 +165,7 @@ class SkyboxPickerApi(SkyboxLoginController):
                      "pick_state": "PICKED" | "MISSING" | "DAMAGED"}
         Un ordre "Nouveau" passe automatiquement en "Picking".
         """
-        user, error = self._agent(kwargs)
+        user, error = self._agent(kwargs, 'picker')
         if error:
             return error
         order, error = self._order_for(user, kwargs)
@@ -203,7 +204,7 @@ class SkyboxPickerApi(SkyboxLoginController):
         sur cet ordre et les autres continuent.
         L'expedition (transporteur + suivi) se fait dans Odoo.
         """
-        user, error = self._agent(kwargs)
+        user, error = self._agent(kwargs, 'picker')
         if error:
             return error
         items = kwargs.get('orders')
@@ -235,31 +236,148 @@ class SkyboxPickerApi(SkyboxLoginController):
             'orders': results,
         }
 
+    # ------------------------------------------------------------------
+    # Emballage par bag : scan du bag, puis de chaque colis
+    # ------------------------------------------------------------------
+    def _bag_parcels(self, bag):
+        """Colis du bag de picking (PICKING-01...) pour le packer : Skybill a
+        scanner, et s'il est deja envoye a Express."""
+        parcels = []
+        pending = {}
+        for line in bag.skybox_picking_line_ids.sorted(lambda l: (l.order_id.id, l.id)):
+            order = line.order_id
+            if order.id not in pending:
+                pending[order.id] = order._express_pending_boxes()
+            # Ancien envoi unique pour plusieurs colis : pas d'etiquette
+            # propre au colis -> pas "envoye" (le scan est refuse et explique).
+            sent = (line not in pending[order.id]
+                    and not order._express_legacy_multi())
+            parcels.append({
+                'parcel': line.tracking_number or None,
+                'skybill': line._express_pkg_sn() or None,
+                'order_id': order.id,
+                'order': order.name,
+                'client': order.partner_id.name or order.ship_to_name or None,
+                'order_state': order.state,
+                'weight': line.weight,
+                'sent': sent,
+                'tracking_number': (line.express_tracking_number
+                                    or (order.express_tracking_number if sent else None)
+                                    or None),
+            })
+        return parcels
+
+    def _bag_result(self, bag):
+        parcels = self._bag_parcels(bag)
+        return {
+            'bag_id': bag.id,
+            'bag': bag.name,
+            'count': len(parcels),
+            'remaining': len([p for p in parcels if not p['sent']]),
+            'parcels': parcels,
+        }
+
+    @http.route('/skybox/api/pack/bag', type='json', auth='public',
+                methods=['POST'], csrf=False)
+    def api_pack_bag(self, **kwargs):
+        """Packer, etape 1 : scan du bag de picking -> ses colis.
+
+        En-tete: Authorization: Bearer <access_token>
+        Corps JSON attendu: {"bag": "PICKING-01"}  (ou {"bag_id": 7})
+        Reponse : les colis du bag (Skybill a scanner, ordre, deja envoye a
+        Express ou non, numero de suivi). Etape 2 : /skybox/api/pack avec
+        {"bag": "PICKING-01", "code": "<Skybill ou tracking du colis>"}.
+        """
+        user, error = self._agent(kwargs)
+        if error:
+            return error
+        bag, error = self._find_bag(self._agent_env(user), kwargs)
+        if error:
+            return error
+        error = self._pack_bag_error(bag)
+        if error:
+            return error
+        return dict(self._bag_result(bag), success=True)
+
+    def _pack_bag_error(self, bag):
+        """Le packer ne peut scanner qu'un bag de picking qui contient des
+        colis a emballer. Bag de reception (ouvert, ou colis en attente de
+        traitement / rangement) -> not_a_picking_bag ; rien a emballer ->
+        bag_empty."""
+        if bag.skybox_picking_line_ids:
+            return None
+        base = {'success': False, 'bag': bag.name, 'bag_id': bag.id}
+        bag_type = bag.skybox_bag_type_id
+        type_code = (bag_type.code or bag_type.name or '').upper()
+        if bag_type and not type_code.startswith('PICK'):
+            # Bag d'un autre type (Reception, Processing, Packaging...).
+            return dict(base, error='not_a_picking_bag',
+                        bag_type=bag_type.name,
+                        message="Le bag %s est un bag %s, pas un bag de picking : "
+                                "scannez le bag de picking (ex. PICKING-01)."
+                                % (bag.name, bag_type.name))
+        if bag.skybox_open_state != 'closed' or bag.skybox_order_ids:
+            return dict(base, error='not_a_picking_bag',
+                        message="Le bag %s est un bag de reception (%s) : il "
+                                "ne contient aucun colis a emballer." % (
+                                    bag.name,
+                                    "ouvert" if bag.skybox_open_state != 'closed'
+                                    else "%s colis en reception" % len(bag.skybox_order_ids)))
+        return dict(base, error='bag_empty',
+                    message="Le bag %s ne contient aucun colis a emballer." % bag.name)
+
     @http.route('/skybox/api/pack', type='json', auth='public',
                 methods=['POST'], csrf=False)
     def api_pack(self, **kwargs):
-        """Packer : scan d'un ordre picke -> Packed + creation du carton chez
-        Express (transporteur).
+        """Packer : scan d'un colis (carton) d'un ordre picke -> expedition
+        Express de ce colis + etiquette ; l'ordre passe en Packed quand tous
+        ses colis ont une expedition.
 
         En-tete: Authorization: Bearer <access_token>
         Corps JSON attendu:
-            {"code": "<Skybill, n° d'ordre, reference ou tracking d'un colis>",
+            {"code": "<tracking ou Skybill du colis, ou Skybill / n° /
+                       reference de l'ordre>",
              "carton_code": "CTN-0001"}
         (ou {"order_id": 12, "carton_code": "..."})
-        Une etiquette par colis : un ordre de commande groupee part avec son
-        propre Skybill (scanner le Skybill SBC du groupe est refuse). Deja
-        envoye a Express : renvoie le meme numero de suivi (pas de doublon).
-        En cas d'echec Express, l'ordre reste Packed : rescanner pour
-        reessayer. express.label_pdf_base64 : l'etiquette (PDF), aussi
-        envoyee a l'imprimante du packer.
+        Un colis scanne : seule son expedition est creee. Code de l'ordre (ou
+        order_id) : tous les colis pas encore envoyes. Une expedition et une
+        etiquette par colis ; deja envoye : renvoie le meme numero de suivi
+        (pas de doublon). En cas d'echec Express, l'ordre reste Picked
+        (erreur express_failed) : corriger puis rescanner pour reessayer.
+        express.boxes : les colis traites (suivi, etiquette PDF, aussi
+        envoyee a l'imprimante du packer) ; express.remaining : les colis
+        encore a emballer.
+        Avec "bag" (ou "bag_id", bag scanne avant : /skybox/api/pack/bag) :
+        le colis doit etre dans ce bag (sinon parcel_not_in_bag) ; la reponse
+        contient aussi le bag a jour (bag.parcels, bag.remaining).
         """
         user, error = self._agent(kwargs)
         if error:
             return error
         env = self._agent_env(user)
         Order = env['skybox.preparation.order']
-        if kwargs.get('order_id'):
-            order = Order.browse(int(kwargs['order_id'])).exists()
+        code = None
+        bag = None
+        if kwargs.get('bag') or kwargs.get('bag_id'):
+            bag, error = self._find_bag(env, kwargs)
+            if error:
+                return error
+            if not bag.skybox_picking_line_ids:
+                error = self._pack_bag_error(bag)
+                if error:
+                    return error
+            code = (kwargs.get('code') or kwargs.get('skybill') or '').strip()
+            if not code:
+                return {'success': False, 'error': 'missing_code'}
+            line = self._bag_line(bag, code)
+            if not line:
+                return dict(self._bag_result(bag), success=False,
+                            error='parcel_not_in_bag', code=code)
+            order = line.order_id
+            code = line.tracking_number or code
+        elif kwargs.get('order_id'):
+            order_id = _to_id(kwargs['order_id'])
+            order = Order.browse(order_id).exists() if order_id else Order
         else:
             code = kwargs.get('code') or kwargs.get('skybill') or kwargs.get('order')
             if not (code or '').strip():
@@ -270,28 +388,59 @@ class SkyboxPickerApi(SkyboxLoginController):
         carton = (kwargs.get('carton_code') or kwargs.get('package_code') or '').strip()
         try:
             with request.env.cr.savepoint():
-                sent = order._express_pack(carton or False)
+                sent, boxes = order._express_pack(carton or False, code)
         except UserError as e:
             order.invalidate_recordset()
             return {'success': False, 'error': 'pack_refused',
                     'message': str(e), 'state': order.state,
                     'order_id': order.id, 'order': order.name}
+        if boxes:
+            box_infos = [box._express_box_info() for box in boxes]
+            # Premier colis traite : champs a plat (compatibilite).
+            express = {k: v for k, v in box_infos[0].items()
+                       if k not in ('parcel', 'skybill')}
+        else:
+            # Ancien ordre envoye en un seul carton.
+            box_infos = []
+            label = order.express_label
+            express = {
+                'state': order.express_state or None,
+                'tracking_number': order.express_tracking_number or None,
+                'message': order.express_message or None,
+                'label_filename': order.express_label_filename or None,
+                'label_pdf_base64': (label.decode() if isinstance(label, bytes)
+                                     else label) or None,
+            }
+        express.update(
+            boxes=box_infos,
+            remaining=[b.tracking_number for b in order._express_pending_boxes()],
+            order_tracking_numbers=order.express_tracking_number or None,
+        )
         result = dict(self._order_summary(order),
                       success=sent,
+                      order_packed=order.state not in ('new', 'picking', 'picked'),
                       package_code=order.package_code or None,
-                      express={
-                          'state': order.express_state or None,
-                          'tracking_number': order.express_tracking_number or None,
-                          'message': order.express_message or None,
-                          'label_filename': order.express_label_filename or None,
-                          'label_pdf_base64': (
-                              order.express_label.decode()
-                              if isinstance(order.express_label, bytes)
-                              else order.express_label) or None,
-                      })
+                      express=express)
+        if bag:
+            result['bag'] = self._bag_result(bag)
         if not sent:
-            result.update(error='express_failed', message=order.express_message)
+            failed = boxes.filtered(lambda b: not b.express_tracking_number)
+            result.update(error='express_failed', message=" | ".join(
+                "%s : %s" % (b.tracking_number, b.express_message or '')
+                for b in failed) or order.express_message)
         return result
+
+    def _bag_line(self, bag, code):
+        """Colis du bag scanne : par tracking, Skybill du colis ou Skybill
+        envoye a Express. Plusieurs colis avec le meme Skybill (Skybill de
+        l'ordre) : le premier pas encore envoye."""
+        code = code.lower()
+        matches = bag.skybox_picking_line_ids.filtered(lambda l: code in {
+            (l.tracking_number or '').lower(), (l.skybill_number or '').lower(),
+            (l.parcel_id.skybill_number or '').lower(),
+            (l._express_pkg_sn() or '').lower()})
+        return (matches.filtered(lambda l: not l.express_tracking_number)[:1]
+                or matches[:1])
 
     def _scan_line(self, order, item):
         """Etat de prelevement d'un colis de l'ordre (passe un ordre Nouveau
@@ -358,6 +507,12 @@ class SkyboxPickerApi(SkyboxLoginController):
             order.line_ids.invalidate_recordset()
             return {'success': False, 'error': 'step_refused',
                     'message': str(e)}
+        if step == 'packed' and order.state in ('new', 'picking', 'picked'):
+            # Express a refuse au moins un colis : l'ordre n'est pas Packed.
+            # Pas de retour en arriere : les colis acceptes gardent leur
+            # expedition (un renvoi creerait un doublon chez Express).
+            return {'success': False, 'error': 'express_failed',
+                    'message': order.express_message, 'state': order.state}
         return dict(self._order_detail(order), success=True,
                     sync_message=order.sync_message or None)
 

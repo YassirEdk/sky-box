@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 
 import pytz
 
-from odoo import api, fields, models
+from odoo import SUPERUSER_ID, api, fields, models
 
 _logger = logging.getLogger(__name__)
 
@@ -53,6 +53,16 @@ REASON_CODES = {
     'BAG_STILL_OPEN': "Bag encore ouvert dans Odoo (reception en cours)",
     'INTERNAL_ERROR': "Erreur interne Odoo (renvoyer plus tard)",
 }
+
+# Refus "pas encore" (bag encore ouvert, colis pas encore recu) : l'ACK
+# REJECTED est deja parti, mais Odoo retraite lui-meme ces evenements des que
+# la condition est levee (fermeture du bag, puis cron). Les ordres de
+# preparation sont exclus : Skybox les considere refuses (il les relance).
+AUTO_RETRY_TYPES = ('PARCEL_PROCESSED', 'PARCEL_UPDATED', 'BAG_COMPLETED',
+                    'PREALERT_COMPLETED')
+AUTO_RETRY_CODES = ('BAG_STILL_OPEN', 'UNKNOWN_PARCEL')
+AUTO_RETRY_DAYS = 3
+AUTO_RETRY_BATCH = 200
 
 MAX_REFERENCE = 150
 MAX_MESSAGE = 500
@@ -282,6 +292,11 @@ class SkyboxEvent(models.Model):
         vals['api_key_id'] = api_key.id if api_key else False
         reference = self._guess_reference(vals)
         now = fields.Datetime.now()
+        if vals['event_id']:
+            # Renvoi simultane du meme eventId (timeout cote Skybox pendant
+            # le traitement) : le second attend le premier puis est rejoue
+            # par Odoo -> DUPLICATE, jamais traite deux fois.
+            self.env['skybox.api.lock'].sudo()._acquire('skybox.event', vals['event_id'])
 
         # Idempotence (message) : un eventId deja traite n'est jamais refait.
         existing = self.search([('event_id', '=', vals['event_id'])], limit=1) \
@@ -410,6 +425,72 @@ class SkyboxEvent(models.Model):
             event._process(envelope.get('data') or {})
         return True
 
+    def _superseded(self):
+        """Evenement colis plus ancien que l'etat deja enregistre : ne pas le
+        rejouer (il ecraserait une revision plus recente)."""
+        self.ensure_one()
+        if self.event_type not in ('PARCEL_PROCESSED', 'PARCEL_UPDATED') \
+                or not self.tracking_number:
+            return False
+        parcel = self.env['skybox.parcel'].search(
+            [('tracking_number', '=ilike', self.tracking_number)], limit=1)
+        return bool(parcel and (parcel.revision or 0) > (self.revision or 0))
+
+    @api.model
+    def _auto_reprocess(self, bag_code=None):
+        """Retraite les evenements refuses "pas encore" (voir
+        AUTO_RETRY_CODES). `bag_code` : seulement ceux bloques par ce bag."""
+        domain = [
+            ('state', '=', 'rejected'),
+            ('event_type', 'in', AUTO_RETRY_TYPES),
+            ('reason_code', 'in', AUTO_RETRY_CODES),
+            ('received_at', '>=', fields.Datetime.now() - timedelta(days=AUTO_RETRY_DAYS)),
+        ]
+        if bag_code:
+            domain += [('reason_code', '=', 'BAG_STILL_OPEN'),
+                       ('payload', 'ilike', bag_code)]
+        for event in self.search(domain, order='id', limit=AUTO_RETRY_BATCH):
+            if event._superseded():
+                event.write({'reason_code': 'SUPERSEDED',
+                             'message': (event.message or '') + " | Non retraite : "
+                             "revision plus recente deja recue."})
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    event.action_reprocess()
+            except Exception:  # noqa: BLE001
+                _logger.exception("Skybox event %s : retraitement auto en echec",
+                                  event.event_id)
+            if event.state == 'accepted':
+                _logger.info("Skybox event %s (%s) : retraite automatiquement (%s)",
+                             event.event_id, event.event_type, bag_code or 'cron')
+
+    @api.model
+    def _cron_auto_reprocess(self):
+        self._auto_reprocess()
+
+    @api.model
+    def _schedule_bag_reprocess(self, bag_codes):
+        """Apres le commit de la fermeture d'un bag : retraite les evenements
+        refuses BAG_STILL_OPEN de ce bag (curseur a part, ne bloque pas
+        l'agent)."""
+        codes = [c for c in bag_codes if c]
+        if not codes:
+            return
+        registry = self.env.registry
+        cr = self.env.cr
+
+        def run():
+            for code in codes:
+                try:
+                    with registry.cursor() as new_cr:
+                        env = api.Environment(new_cr, SUPERUSER_ID, {})
+                        env['skybox.event']._auto_reprocess(bag_code=code)
+                except Exception:  # noqa: BLE001
+                    _logger.exception("Skybox : retraitement apres fermeture du bag %s", code)
+
+        cr.postcommit.add(run)
+
     # ------------------------------------------------------------------
     # Controles communs
     # ------------------------------------------------------------------
@@ -514,7 +595,11 @@ class SkyboxEvent(models.Model):
         self._check_warehouse(data.get('warehouseCode'))
         code = bag_data['sourceBagCode']
         self._check_bag_closed(code)
-        bag = self.env['stock.quant.package']._skybox_find_or_create(code)
+        bag = self.env['stock.quant.package']._skybox_find(code)
+        if not bag:
+            # Les bags se creent dans Odoo, jamais par l'API.
+            raise SkyboxEventRejected(
+                'UNKNOWN_BAG', "Bag inconnu d'Odoo: %s" % code)
         counts = data.get('counts') or {}
         detail = data.get('detailLevel') or 'SUMMARY'
         bag.write({

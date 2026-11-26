@@ -32,6 +32,7 @@ entrepots disponibles dans le module Inventory.
         'views/bag_views.xml',
         'views/tracking_views.xml',
         'views/check_tn_wizard_views.xml',
+        'views/batch_bag_wizard_views.xml',
         'views/prealerte_views.xml',
         'views/skybox_event_views.xml',
         'views/skybox_parcel_views.xml',

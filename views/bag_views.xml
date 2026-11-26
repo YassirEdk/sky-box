@@ -9,11 +9,11 @@
         <field name="arch" type="xml">
             <kanban quick_create="false" create="true">
                 <field name="name"/>
-                <field name="skybox_order_count"/>
+                <field name="skybox_article_count"/>
                 <field name="skybox_open_state"/>
                 <templates>
                     <t t-name="kanban-box">
-                        <t t-set="full" t-value="record.skybox_order_count.raw_value > 0"/>
+                        <t t-set="full" t-value="record.skybox_article_count.raw_value > 0"/>
                         <div t-attf-class="oe_kanban_card oe_kanban_global_click o_skybox_card o_skybox_bag_card o_skybox_card--#{full ? 'info' : 'secondary'}">
                             <div class="o_skybox_bag_icon">
                                 <i t-attf-class="fa #{full ? 'fa-shopping-bag' : 'fa-shopping-bag opacity-50'}"
@@ -39,7 +39,7 @@
                             </div>
                             <div class="o_skybox_bag_count">
                                 <span t-attf-class="o_skybox_bag_num #{full ? 'text-info' : 'text-muted'}">
-                                    <field name="skybox_order_count"/>
+                                    <field name="skybox_article_count"/>
                                 </span>
                                 <small class="text-muted">article(s)</small>
                             </div>
@@ -59,7 +59,7 @@
             <list string="Bags">
                 <field name="name"/>
                 <field name="skybox_bag_type_id" optional="show"/>
-                <field name="skybox_order_count" string="Articles"/>
+                <field name="skybox_article_count" string="Articles"/>
                 <field name="skybox_open_state" widget="badge"
                        decoration-success="skybox_open_state == 'open'"
                        decoration-warning="skybox_open_state == 'processing'"
@@ -93,7 +93,7 @@
                             <i class="fa fa-fw fa-shopping-bag o_button_icon" title="Articles"/>
                             <div class="o_stat_info">
                                 <span class="o_stat_value">
-                                    <field name="skybox_order_count"/>
+                                    <field name="skybox_article_count"/>
                                 </span>
                                 <span class="o_stat_text">Articles</span>
                             </div>
@@ -136,6 +136,19 @@
                                            decoration-warning="prealerte_status == 'ready_to_match'"
                                            decoration-success="prealerte_status == 'matched'"
                                            decoration-danger="prealerte_status == 'not_found'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Colis du picking" name="picking_lines"
+                              invisible="not skybox_picking_line_ids">
+                            <field name="skybox_picking_line_ids" readonly="1" nolabel="1">
+                                <list string="Colis du picking" create="0" delete="0">
+                                    <field name="tracking_number"/>
+                                    <field name="order_id" string="Ordre"/>
+                                    <field name="order_partner_id" optional="show"/>
+                                    <field name="pick_state"/>
+                                    <field name="order_state" widget="badge" optional="show"/>
+                                    <field name="weight" optional="show"/>
                                 </list>
                             </field>
                         </page>

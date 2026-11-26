@@ -415,7 +415,7 @@ class SkyboxParcel(models.Model):
             # Reception (ce qu'Odoo avait declare)
             'batch_id': reception.get('batchId') or False,
             'source_bag_code': reception.get('sourceBagCode') or False,
-            'source_bag_id': Package._skybox_find_or_create(
+            'source_bag_id': Package._skybox_find(
                 reception.get('sourceBagCode')).id,
             'partner_received_at': parse_skybox_datetime(
                 reception.get('partnerReceivedAt')),
@@ -449,7 +449,7 @@ class SkyboxParcel(models.Model):
             'skybill_currency_id': self._currency(skybill.get('currency')).id,
             # Sac de destination (saisi au pretraitement)
             'destination_bag_code': dest_bag.get('bagCode') or False,
-            'destination_bag_id': Package._skybox_find_or_create(
+            'destination_bag_id': Package._skybox_find(
                 dest_bag.get('bagCode')).id,
             # Decision d'un agent (mis de cote, absent...)
             'decision_kind': decision.get('kind') or False,
@@ -581,7 +581,7 @@ class SkyboxParcel(models.Model):
     def _apply_bag_progress(self, progress):
         if not progress or not progress.get('sourceBagCode'):
             return
-        bag = self.env['stock.quant.package']._skybox_find_or_create(
+        bag = self.env['stock.quant.package']._skybox_find(
             progress['sourceBagCode'])
         bag.write({
             'skybox_expected': to_int(progress.get('expected')),

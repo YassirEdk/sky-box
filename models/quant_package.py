@@ -27,10 +27,27 @@ class StockQuantPackage(models.Model):
         string="Articles", compute='_compute_skybox_order_count',
     )
 
-    @api.depends('skybox_order_ids')
+    # Colis mis dans ce bag pour le picking (ex. PICKING-01, bouton "Mettre
+    # dans un bag" du batch) ; ils en sortent a l'emballage (Packed). Lignes
+    # des ordres Skybox seulement (pas celles du batch, qui sont des copies :
+    # pas de double compte).
+    skybox_picking_line_ids = fields.One2many(
+        comodel_name='skybox.preparation.order.line', inverse_name='picking_bag_id',
+        string="Colis du picking",
+        domain=[('order_id.is_batch', '=', False),
+                ('order_id.state', 'not in', ('dispatched', 'cancelled'))],
+    )
+    skybox_article_count = fields.Integer(
+        string="Articles (reception + picking)",
+        compute='_compute_skybox_order_count',
+    )
+
+    @api.depends('skybox_order_ids', 'skybox_picking_line_ids')
     def _compute_skybox_order_count(self):
         for bag in self:
             bag.skybox_order_count = len(bag.skybox_order_ids)
+            bag.skybox_article_count = (len(bag.skybox_order_ids)
+                                        + len(bag.skybox_picking_line_ids))
 
     # --- Ouverture / fermeture ---
     # Un bag est ferme par defaut. Cycle :
@@ -91,6 +108,8 @@ class StockQuantPackage(models.Model):
             'skybox_closed_at': fields.Datetime.now(),
             'skybox_closed_by': self.env.user.id,
         })
+        # Evenements Skybox refuses tant que le bag etait ouvert : retraites.
+        self.env['skybox.event'].sudo()._schedule_bag_reprocess(self.mapped('name'))
 
     def _skybox_open_processing(self, operator=None, session_id=None):
         """Ouvre le bag pour le traitement Skybox (scan backoffice)."""
@@ -216,15 +235,14 @@ class StockQuantPackage(models.Model):
     skybox_last_event_id = fields.Char(string="Dernier eventId")
 
     @api.model
-    def _skybox_find_or_create(self, code, create=True):
-        """Bag par son nom (code Skybox) ; cree s'il n'existe pas."""
+    def _skybox_find(self, code):
+        """Bag par son nom (code Skybox). Les API (evenements Skybox, app
+        mobile) ne creent jamais de bag : les bags se creent dans Odoo
+        (Bags / Types de bag). Bag inconnu -> recordset vide."""
         code = (code or '').strip()
         if not code:
             return self.browse()
-        bag = self.search([('name', '=ilike', code)], limit=1)
-        if not bag and create:
-            bag = self.create({'name': code})
-        return bag
+        return self.search([('name', '=ilike', code)], limit=1)
 
     def _skybox_bag_contents(self):
         """Colis presents dans le bag (pour le scan de l'app mobile) :

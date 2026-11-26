@@ -9,6 +9,7 @@ from . import picking_history
 from . import store_wizard
 from . import transfer_wizard
 from . import api_key
+from . import api_lock
 from . import access_token
 from . import login_attempt
 from . import tracking
@@ -30,3 +31,4 @@ from . import skybox_movement
 from . import manifest
 from . import express
 from . import print_job
+from . import batch_bag_wizard

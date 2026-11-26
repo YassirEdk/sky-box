@@ -52,3 +52,7 @@ access_skybox_printer_user,skybox.printer user,model_skybox_printer,base.group_u
 access_skybox_printer_admin,skybox.printer admin,model_skybox_printer,base.group_system,1,1,1,1
 access_skybox_print_job,skybox.print.job,model_skybox_print_job,base.group_user,1,1,1,0
 access_skybox_print_job_admin,skybox.print.job admin,model_skybox_print_job,base.group_system,1,1,1,1
+access_skybox_api_lock_admin,skybox.api.lock.admin,model_skybox_api_lock,base.group_system,1,0,0,0
+access_skybox_express_log_admin,skybox.express.log.admin,model_skybox_express_log,base.group_system,1,0,0,0
+access_skybox_express_log_manager,skybox.express.log.manager,model_skybox_express_log,group_skybox_manager,1,0,0,0
+access_skybox_batch_bag_wizard,skybox.batch.bag.wizard,model_skybox_batch_bag_wizard,base.group_user,1,1,1,1

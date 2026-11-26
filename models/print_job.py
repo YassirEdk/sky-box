@@ -179,26 +179,12 @@ class SkyboxPreparationOrder(models.Model):
     print_job_ids = fields.One2many(comodel_name='skybox.print.job',
                                     inverse_name='order_id', string="Impressions")
 
-    def _print_label(self, user=None):
-        """Met l'etiquette Express dans la file de l'imprimante du packer."""
-        self.ensure_one()
-        if not self.express_label:
-            return False
-        printer = self.env['skybox.printer'].sudo()._for_user(user or self.env.user)
-        if not printer:
-            self.express_message = (self.express_message or '') + \
-                " | Aucune imprimante configuree."
-            return False
-        return self.env['skybox.print.job'].sudo().create({
-            'name': "Etiquette %s" % (self.express_tracking_number or self.name),
-            'printer_id': printer.id,
-            'order_id': self.id,
-            'pdf': self.express_label,
-            'filename': self.express_label_filename,
-            'requested_by': (user or self.env.user).id,
-        })
+    # _print_label (etiquette -> imprimante du packer) : voir
+    # skybox.express.shipment.mixin (express.py), commun a l'ordre et au colis.
 
     def action_print_label(self):
+        """Reimprime les etiquettes Express : une par colis (ou l'etiquette
+        unique d'un ancien ordre envoye en un seul carton)."""
         # Anti double-clic : apres "Envoyer a Express", le bouton "Imprimer
         # l'etiquette" apparait a la meme place ; un 2e clic ne doit pas
         # reimprimer une etiquette qui vient de partir a l'imprimante.
@@ -213,12 +199,23 @@ class SkyboxPreparationOrder(models.Model):
                     'type': 'info',
                 })
                 continue
-            if not order.express_label:
-                order._express_fetch_label()
-            if not order.express_label:
-                raise UserError("Pas d'etiquette Express pour l'ordre %s : %s"
+            if order._express_legacy_sent():
+                # Une etiquette = un colis : jamais l'etiquette unique d'un
+                # ancien envoi qui couvre plusieurs colis.
+                order._express_check_one_label_per_parcel()
+                shipments = order
+            else:
+                shipments = order._express_boxes().filtered('express_tracking_number')
+            if not shipments:
+                raise UserError("Pas d'expedition Express pour l'ordre %s : %s"
                                 % (order.name, order.express_message or ''))
-            if not order._print_label():
-                raise UserError("Aucune imprimante d'etiquettes configuree "
-                                "(Configuration > Imprimantes).")
+            for shipment in shipments:
+                if not shipment._express_label_ready():
+                    raise UserError("Pas d'etiquette Express pour %s : %s" % (
+                        shipment.express_tracking_number,
+                        shipment.express_message or ''))
+            for shipment in shipments:
+                if not shipment._print_label():
+                    raise UserError("Aucune imprimante d'etiquettes configuree "
+                                    "(Configuration > Imprimantes).")
         return True

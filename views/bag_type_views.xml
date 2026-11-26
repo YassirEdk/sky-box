@@ -6,6 +6,13 @@
         <field name="model">skybox.bag.type</field>
         <field name="arch" type="xml">
             <list string="Types de bag" editable="bottom">
+                <header>
+                    <button name="action_skybox_reset_bags" type="object"
+                            string="Reinitialiser les bags (3 par type)"
+                            icon="fa-refresh" class="btn-danger" display="always"
+                            groups="skybox_custom.group_skybox_admin"
+                            confirm="Supprimer TOUS les bags (sauf ceux encore utilises : ouverts, avec des colis ou du stock) puis creer 3 bags par type actif (CODE-01, CODE-02, CODE-03) ? Les liens vers les bags supprimes (receptions, prealertes, colis, historique) seront vides. Action irreversible."/>
+                </header>
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
                 <field name="code"/>
