@@ -52,7 +52,7 @@
                                       t-esc="zone.alertCount > 99 ? '99+' : zone.alertCount"/>
                                 <!-- Code + nombre de colis -->
                                 <span class="o_skybox_slot_top">
-                                    <span class="o_skybox_slot_code" t-esc="zone.code"/>
+                                    <span class="o_skybox_slot_code" t-esc="zone.label" t-att-title="zone.path"/>
                                     <span t-if="zone.hasMark" class="o_skybox_slot_ping" title="Recent movement"/>
                                     <span class="o_skybox_slot_count">
                                         <span class="o_skybox_slot_count_value">

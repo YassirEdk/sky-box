@@ -195,6 +195,8 @@ export class SkyboxStockMap extends Component {
                 name,
                 path: record.data.complete_name || name,
                 code: zoneCode(name),
+                // Badge jaune : nom complet de l'emplacement ("ZONE B1").
+                label: name.trim().toUpperCase() || zoneCode(name),
                 items,
                 ...summarizeZone(items, board),
             };
