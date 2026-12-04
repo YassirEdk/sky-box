@@ -8,28 +8,27 @@ class ResUsers(models.Model):
 
     warehouse_id = fields.Many2one(
         comodel_name='stock.warehouse',
-        string="Entrepot",
-        help="Entrepot auquel cet utilisateur est affecte.",
+        string="Warehouse",
+        help="Warehouse this user is assigned to.",
     )
 
     is_skybox_picker = fields.Boolean(
         string="Picker Skybox", compute='_compute_skybox_picker')
     skybox_connected = fields.Boolean(
-        string="Dans le cycle", compute='_compute_skybox_picker')
+        string="In the cycle", compute='_compute_skybox_picker')
     skybox_open_order_count = fields.Integer(
-        string="Ordres actifs", compute='_compute_skybox_picker')
+        string="Active orders", compute='_compute_skybox_picker')
     skybox_left_cycle_at = fields.Datetime(
-        string="Sorti du cycle le", readonly=True, copy=False,
-        help="Deconnexion / inactivite du picker. Ses ordres sont redistribues "
-             "apres le delai configure, sauf s'il se reconnecte avant.")
+        string="Left the cycle on", readonly=True, copy=False,
+        help="Picker logout / inactivity. His orders are reassigned after the configured delay, unless he reconnects before.")
     skybox_reassign_at = fields.Datetime(
-        string="Redistribution prevue", compute='_compute_skybox_picker')
+        string="Planned reassignment", compute='_compute_skybox_picker')
     skybox_picker_log_ids = fields.One2many(
         comodel_name='skybox.picker.log', inverse_name='user_id',
-        string="Historique picker")
+        string="Picker history")
 
     skybox_login_log_count = fields.Integer(
-        string="Historique de connexion", compute='_compute_skybox_login_log_count')
+        string="Login history", compute='_compute_skybox_login_log_count')
 
     def _compute_skybox_login_log_count(self):
         counts = dict(self.env['skybox.login.log'].sudo()._read_group(
@@ -58,15 +57,13 @@ class ResUsers(models.Model):
     @api.depends('groups_id')
     def _compute_skybox_picker(self):
         picker = self.env.ref('skybox_custom.group_skybox_picker', raise_if_not_found=False)
-        agent = self.env.ref('skybox_custom.group_skybox_agent', raise_if_not_found=False)
         Order = self.env['skybox.preparation.order'].sudo()
         connected = {t.user_id.id for t in Order._picker_cycle()}
         reassign_at = Order._picker_reassign_at(self._origin)
         for user in self:
             user.skybox_reassign_at = reassign_at.get(user._origin.id, False)
             groups = user.groups_id
-            user.is_skybox_picker = bool(
-                picker and picker in groups and not (agent and agent in groups))
+            user.is_skybox_picker = bool(picker and picker in groups)
             user.skybox_connected = user._origin.id in connected
             user.skybox_open_order_count = Order.search_count(
                 Order._open_orders_domain() + [('agent_id', '=', user._origin.id)]

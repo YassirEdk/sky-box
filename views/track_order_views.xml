@@ -22,6 +22,9 @@
                 <field name="partner_id"/>
                 <field name="suite_number"/>
                 <field name="skybill"/>
+                <field name="express_tracking" optional="show"/>
+                <field name="agent_id" optional="show" widget="many2one_avatar_user"/>
+                <field name="packed_by" optional="show"/>
                 <field name="parcel_count" optional="show"/>
                 <field name="location" optional="show"/>
                 <field name="date"/>
@@ -40,32 +43,34 @@
         <field name="model">skybox.track</field>
         <field name="arch" type="xml">
             <search string="Track order">
-                <field name="search_text" string="Ordre / client / suite / skybill / tracking"/>
+                <field name="search_text" string="Order / customer / suite / skybill / tracking / Express tracking"/>
+                <field name="express_tracking" string="Express tracking"/>
+                <field name="agent_id" string="Picker"/>
                 <field name="name" string="Reference"/>
-                <field name="partner_id" string="Client"/>
+                <field name="partner_id" string="Customer"/>
                 <field name="suite_number" string="Suite"/>
                 <field name="skybill" string="Skybill"/>
                 <field name="tracking_numbers" string="Tracking"/>
-                <filter name="orders" string="En preparation"
+                <filter name="orders" string="In preparation"
                         domain="[('kind', '=', 'order')]"/>
-                <filter name="parcels" string="Traites"
+                <filter name="parcels" string="Processed"
                         domain="[('kind', '=', 'parcel')]"/>
-                <filter name="receptions" string="Recus"
+                <filter name="receptions" string="Received"
                         domain="[('kind', '=', 'reception')]"/>
-                <filter name="prealertes" string="Prealertes"
+                <filter name="prealertes" string="Pre-alerts"
                         domain="[('kind', '=', 'prealerte')]"/>
                 <separator/>
-                <filter name="state_new" string="Nouveau" domain="[('state', '=', 'new')]"/>
+                <filter name="state_new" string="New" domain="[('state', '=', 'new')]"/>
                 <filter name="state_picking" string="Picking" domain="[('state', '=', 'picking')]"/>
                 <filter name="state_picked" string="Picked" domain="[('state', '=', 'picked')]"/>
                 <filter name="state_packed" string="Packed" domain="[('state', '=', 'packed')]"/>
-                <filter name="state_ready" string="Pret a expedier" domain="[('state', '=', 'ready')]"/>
+                <filter name="state_ready" string="Ready to ship" domain="[('state', '=', 'ready')]"/>
                 <separator/>
-                <filter name="cancel_requested" string="Annulation demandee"
+                <filter name="cancel_requested" string="Cancellation requested"
                         domain="[('status', 'ilike', 'annulation demandee')]"/>
-                <group expand="0" string="Regrouper par">
+                <group expand="0" string="Group by">
                     <filter name="group_kind" string="Phase" context="{'group_by': 'kind'}"/>
-                    <filter name="group_client" string="Client" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_client" string="Customer" context="{'group_by': 'partner_id'}"/>
                 </group>
             </search>
         </field>
@@ -81,13 +86,10 @@
         <field name="context">{'create': False}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Aucun resultat
+                No result
             </p>
             <p>
-                Tapez un numero d'ordre (commande groupee ou ordre), un nom de client,
-                une suite, un skybill ou un numero de tracking : la recherche se fait
-                dans les ordres de preparation, les colis traites, les receptions et
-                les prealertes.
+                Type an order number (grouped order or order), a customer name, a suite, a skybill or a tracking number: the search covers preparation orders, processed parcels, receptions and pre-alerts.
             </p>
         </field>
     </record>

@@ -19,76 +19,72 @@ TOUCH_SECONDS = 60
 
 class SkyboxApiKey(models.Model):
     _name = 'skybox.api.key'
-    _description = "Cle API"
+    _description = "API key"
     _order = 'id desc'
 
-    name = fields.Char(string="Nom", required=True)
+    name = fields.Char(string="Name", required=True)
     api_type = fields.Selection(
         selection=[
             ('my_api', "My API"),
-            ('api_externe', "API externe"),
+            ('api_externe', "External API"),
             ('login', "Login"),
         ],
-        string="Type d'API", default='api_externe', required=True,
-        help="My API : API exposee par Odoo vers un autre programme.\n"
-             "API externe : API tierce dont Odoo recupere les donnees.\n"
-             "Login : cle permettant a un programme externe d'authentifier "
-             "les utilisateurs Odoo (email + mot de passe).",
+        string="API type", default='api_externe', required=True,
+        help="My API: API exposed by Odoo to another program. External API: third-party API Odoo fetches data from. Login: key allowing an external program to authenticate Odoo users (email + password).",
     )
-    key = fields.Char(string="Cle", copy=False)
+    key = fields.Char(string="Key", copy=False)
     token = fields.Char(string="Token", copy=False)
-    last_used = fields.Datetime(string="Derniere utilisation", readonly=True)
+    last_used = fields.Datetime(string="Last used", readonly=True)
     warehouse_code = fields.Char(
-        string="Code entrepot",
-        help="Envoye dans le champ warehouseCode du check (ex: WH-CASA-01).",
+        string="Warehouse code",
+        help="Sent in the warehouseCode field of the check (e.g. WH-CASA-01).",
     )
     operator_code = fields.Char(
-        string="Code operateur",
-        help="Envoye dans le champ operator du check (ex: ODOO-AGENT-01).",
+        string="Operator code",
+        help="Sent in the operator field of the check (e.g. ODOO-AGENT-01).",
     )
     url = fields.Char(
-        string="URL de l'API",
-        help="Point d'acces a tester (ex: https://api.exemple.com/ping).",
+        string="API URL",
+        help="Endpoint to test (e.g. https://api.exemple.com/ping).",
     )
     auth_type = fields.Selection(
         selection=[
-            ('bearer', "Bearer (Authorization: Bearer <cle>)"),
-            ('header', "En-tete personnalise"),
-            ('query', "Parametre d'URL"),
-            ('none', "Aucune"),
+            ('bearer', "Bearer (Authorization: Bearer <key>)"),
+            ('header', "Custom header"),
+            ('query', "URL parameter"),
+            ('none', "None"),
         ],
-        string="Authentification", default='bearer', required=True,
+        string="Authentication", default='bearer', required=True,
     )
     header_name = fields.Char(
-        string="Nom de l'en-tete", default='X-API-Key',
-        help="Utilise quand l'authentification est 'En-tete personnalise'.",
+        string="Header name", default='X-API-Key',
+        help="Used when authentication is 'Custom header'.",
     )
     query_param = fields.Char(
-        string="Nom du parametre", default='api_key',
-        help="Utilise quand l'authentification est 'Parametre d'URL'.",
+        string="Parameter name", default='api_key',
+        help="Used when authentication is 'URL parameter'.",
     )
-    active = fields.Boolean(string="Actif", default=True)
-    create_date = fields.Datetime(string="Date de creation", readonly=True)
+    active = fields.Boolean(string="Active", default=True)
+    create_date = fields.Datetime(string="Creation date", readonly=True)
     state = fields.Selection(
         selection=[
-            ('draft', "Non teste"),
-            ('success', "Connecte"),
-            ('failed', "Echec"),
+            ('draft', "Not tested"),
+            ('success', "Connected"),
+            ('failed', "Failed"),
         ],
-        string="Statut", default='draft', readonly=True, copy=False,
+        string="Status", default='draft', readonly=True, copy=False,
     )
     last_test_message = fields.Char(
-        string="Dernier resultat", readonly=True, copy=False,
+        string="Last result", readonly=True, copy=False,
     )
     # --- My API : callback Skybox -> Odoo (POST /skybox/events) ---
     partner_code = fields.Char(
         string="Partner code",
-        help="Si renseigne, le champ partnerCode des evenements Skybox doit "
-             "correspondre (ex: ODOO_MA_TEST).",
+        help="If set, the partnerCode field of Skybox events must match (e.g. ODOO_MA_TEST).",
     )
     callback_url = fields.Char(
         string="Callback URL", compute='_compute_callback_url',
-        help="URL a communiquer a Skybox pour l'envoi des evenements.",
+        help="URL to give to Skybox for sending events.",
     )
 
     def _compute_callback_url(self):

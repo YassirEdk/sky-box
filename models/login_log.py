@@ -6,25 +6,25 @@ from odoo.http import request
 class SkyboxLoginLog(models.Model):
     """Historique de connexion : chaque connexion / deconnexion (web et app)."""
     _name = 'skybox.login.log'
-    _description = "Historique de connexion"
+    _description = "Login history"
     _order = 'date desc, id desc'
     _rec_name = 'user_id'
 
     user_id = fields.Many2one(
-        comodel_name='res.users', string="Utilisateur",
+        comodel_name='res.users', string="User",
         required=True, ondelete='cascade', index=True)
-    date = fields.Datetime(string="Date et heure", required=True, default=fields.Datetime.now)
+    date = fields.Datetime(string="Date and time", required=True, default=fields.Datetime.now)
     event = fields.Selection(
-        selection=[('login', "Connexion"), ('logout', "Deconnexion")],
-        string="Evenement", required=True)
+        selection=[('login', "Login"), ('logout', "Logout")],
+        string="Event", required=True)
     source = fields.Selection(
         selection=[
             ('web', "Odoo"),
-            ('mobile', "API (app mobile)"),
-            ('rpc', "API externe (XML/JSON-RPC)"),
+            ('mobile', "API (mobile app)"),
+            ('rpc', "External API (XML/JSON-RPC)"),
         ],
-        string="Type de connexion", required=True)
-    ip = fields.Char(string="Adresse IP")
+        string="Login type", required=True)
+    ip = fields.Char(string="IP address")
     note = fields.Char(string="Detail")
 
     @api.model

@@ -5,7 +5,7 @@
         <field name="name">skybox.preparation.order.list</field>
         <field name="model">skybox.preparation.order</field>
         <field name="arch" type="xml">
-            <list string="Ordres de preparation" create="0"
+            <list string="Preparation orders" create="0"
                   decoration-muted="state == 'cancelled'">
                 <field name="name"/>
                 <field name="reference" optional="show"/>
@@ -13,9 +13,9 @@
                 <field name="requested_at"/>
                 <field name="priority"/>
                 <field name="partner_id"/>
-                <field name="parent_skybill_number" string="Groupe" optional="show"/>
+                <field name="parent_skybill_number" string="Group" optional="show"/>
                 <field name="batch_id" string="Batch" optional="show"/>
-                <field name="product_summary" string="Produits" optional="hide"/>
+                <field name="product_summary" string="Products" optional="hide"/>
                 <field name="agent_id" widget="many2one_avatar_user" optional="show"/>
                 <field name="suite_number" optional="show"/>
                 <field name="skybill_number" optional="show"/>
@@ -58,6 +58,7 @@
                 <field name="ship_to_city"/>
                 <field name="ship_to_country_id"/>
                 <field name="skybill_number"/>
+                <field name="express_tracking_number"/>
                 <field name="warehouse_id"/>
                 <field name="carrier"/>
                 <field name="carrier_tracking_number"/>
@@ -91,9 +92,16 @@
                             <!-- En-tete -->
                             <div class="o_po_head">
                                 <div class="o_po_title">
-                                    <span class="o_po_name"><field name="name"/></span>
+                                    <!-- Suivi Express en titre (PO tant qu'il n'y en a pas), Skybill en # -->
+                                    <span class="o_po_name">
+                                        <t t-if="record.express_tracking_number.raw_value">
+                                            <i class="fa fa-truck me-1" title="Express tracking"/><field name="express_tracking_number"/>
+                                        </t>
+                                        <t t-else=""><field name="name"/></t>
+                                    </span>
                                     <span class="o_po_sub">
-                                        <span t-if="record.reference.raw_value"><i class="fa fa-hashtag" title="Reference"/> <field name="reference"/></span>
+                                        <span t-if="record.skybill_number.raw_value"><i class="fa fa-hashtag" title="Skybill"/> <field name="skybill_number"/></span>
+                                        <span t-if="record.express_tracking_number.raw_value" class="ms-2 text-muted"><i class="fa fa-file-text-o" title="Order"/> <field name="name"/></span>
                                     </span>
                                 </div>
                                 <span t-if="record.priority.raw_value"
@@ -110,13 +118,13 @@
                                     <i class="fa fa-exclamation-triangle" title="Exception"/> <field name="exception_code"/>
                                 </span>
                                 <span t-if="record.is_batch.raw_value" class="badge rounded-pill text-bg-primary">
-                                    <i class="fa fa-layer-group me-1" title="Batch (vague de picking)"/> Batch
+                                    <i class="fa fa-layer-group me-1" title="Batch (picking wave)"/> Batch
                                 </span>
                                 <span t-elif="record.batch_id.raw_value" class="badge rounded-pill text-bg-secondary">
-                                    <i class="fa fa-layer-group me-1" title="Appartient au batch"/> <field name="batch_id"/>
+                                    <i class="fa fa-layer-group me-1" title="Belongs to batch"/> <field name="batch_id"/>
                                 </span>
                                 <span t-if="record.parent_skybill_number.raw_value" class="badge rounded-pill text-bg-info o_po_group">
-                                    <i class="fa fa-object-group me-1" title="Commande groupee"/><field name="parent_skybill_number"/>
+                                    <i class="fa fa-object-group me-1" title="Grouped order"/><field name="parent_skybill_number"/>
                                 </span>
                                 <span t-if="record.has_fragile.raw_value" class="o_po_tag o_po_tag--warning">
                                     <i class="fa fa-glass" title="Fragile"/> Fragile
@@ -138,23 +146,23 @@
                                     <div class="o_po_progress_fill" t-attf-style="width: #{record.pick_progress.raw_value}%;"/>
                                 </div>
                                 <span class="o_po_progress_text">
-                                    <strong><field name="picked_count"/></strong>/<t t-out="total"/> preleve(s)
+                                    <strong><field name="picked_count"/></strong>/<t t-out="total"/> picked
                                 </span>
                             </div>
 
                             <!-- Infos -->
                             <div class="o_po_body">
                                 <div t-if="record.product_summary.raw_value" class="o_po_line">
-                                    <i class="fa fa-tags o_po_ico" title="Produits"/>
+                                    <i class="fa fa-tags o_po_ico" title="Products"/>
                                     <span class="o_po_products" style="white-space: pre-line;"><field name="product_summary"/></span>
                                 </div>
                                 <div t-if="record.location_summary.raw_value" class="o_po_line">
-                                    <i class="fa fa-th-large o_po_ico" title="Emplacement"/>
+                                    <i class="fa fa-th-large o_po_ico" title="Location"/>
                                     <span class="o_po_bin"><field name="location_summary"/></span>
                                 </div>
                                 <div t-if="record.partner_id.raw_value or record.ship_to_name.raw_value"
                                      class="o_po_line text-truncate">
-                                    <i class="fa fa-user o_po_ico" title="Client"/>
+                                    <i class="fa fa-user o_po_ico" title="Customer"/>
                                     <t t-if="record.partner_id.raw_value"><field name="partner_id"/></t>
                                     <t t-else=""><field name="ship_to_name"/></t>
                                     <small t-if="record.suite_number.raw_value" class="text-muted ms-1"><field name="suite_number"/></small>
@@ -168,7 +176,7 @@
                                 </div>
                                 <div t-if="record.carrier.raw_value or record.carrier_tracking_number.raw_value"
                                      class="o_po_line text-truncate">
-                                    <i class="fa fa-truck o_po_ico" title="Transporteur"/>
+                                    <i class="fa fa-truck o_po_ico" title="Carrier"/>
                                     <field name="carrier"/>
                                     <span t-if="record.carrier_tracking_number.raw_value" class="text-muted ms-1"><field name="carrier_tracking_number"/></span>
                                 </div>
@@ -177,17 +185,17 @@
                             <!-- Pied -->
                             <div class="o_po_foot">
                                 <span class="o_po_stats">
-                                    <span class="o_po_stat"><i class="fa fa-cubes" title="Colis"/> <strong><t t-out="total"/></strong></span>
+                                    <span class="o_po_stat"><i class="fa fa-cubes" title="Parcels"/> <strong><t t-out="total"/></strong></span>
                                     <span t-if="record.total_weight.raw_value" class="o_po_stat">
-                                        <i class="fa fa-balance-scale" title="Poids"/> <field name="total_weight"/> kg
+                                        <i class="fa fa-balance-scale" title="Weight"/> <field name="total_weight"/> kg
                                     </span>
                                 </span>
                                 <span class="o_po_meta">
                                     <i t-if="record.sync_state.raw_value == 'pending'"
-                                       class="fa fa-clock-o text-warning" title="En attente d'envoi a Skybox"/>
+                                       class="fa fa-clock-o text-warning" title="Waiting to be sent to Skybox"/>
                                     <i t-if="record.sync_state.raw_value == 'error'"
-                                       class="fa fa-exclamation-circle text-danger" title="Envoi refuse par Skybox"/>
-                                    <span t-if="record.requested_at.raw_value" class="o_po_date" title="Demande le">
+                                       class="fa fa-exclamation-circle text-danger" title="Sending refused by Skybox"/>
+                                    <span t-if="record.requested_at.raw_value" class="o_po_date" title="Requested on">
                                         <field name="requested_at" widget="date"/>
                                     </span>
                                     <field name="agent_id" widget="many2one_avatar_user"/>
@@ -204,7 +212,7 @@
         <field name="name">skybox.preparation.order.form</field>
         <field name="model">skybox.preparation.order</field>
         <field name="arch" type="xml">
-            <form string="Ordre de preparation" create="0">
+            <form string="Preparation order" create="0">
                 <header>
                     <field name="is_group" invisible="1"/>
                     <field name="is_batch" invisible="1"/>
@@ -213,54 +221,54 @@
                     <field name="cancel_blocked" invisible="1"/>
                     <field name="cancel_state" invisible="1"/>
                     <field name="sync_state" invisible="1"/>
-                    <button name="action_batch_start" string="Demarrer le picking" type="object"
+                    <button name="action_batch_start" string="Start picking" type="object"
                             class="btn-primary" invisible="not is_batch or state != 'new'"/>
-                    <button name="action_batch_done" string="Batch termine" type="object"
+                    <button name="action_batch_done" string="Batch done" type="object"
                             class="btn-primary" invisible="not is_batch or state not in ('new', 'picking')"
-                            confirm="Marquer tous les colis de ce batch comme preleves ? Les ordres Skybox concernes passeront en Picked."/>
-                    <button name="action_batch_put_in_bag" string="Mettre dans un bag" type="object"
+                            confirm="Mark all parcels of this batch as picked? The related Skybox orders will move to Picked."/>
+                    <button name="action_batch_put_in_bag" string="Put in a bag" type="object"
                             icon="fa-shopping-bag" class="btn-secondary"
                             invisible="not is_batch or state == 'cancelled'"/>
-                    <button name="action_batch_cancel" string="Annuler le batch" type="object"
+                    <button name="action_batch_cancel" string="Cancel the batch" type="object"
                             class="btn-secondary" invisible="not is_batch or state in ('done', 'cancelled')"
-                            confirm="Annuler ce batch ? Ses colis non preleves pourront etre regroupes a nouveau."/>
-                    <button name="action_cancel_confirm" string="Confirmer l'annulation" type="object"
+                            confirm="Cancel this batch? Its unpicked parcels can be grouped again."/>
+                    <button name="action_cancel_confirm" string="Confirm cancellation" type="object"
                             class="btn-danger" invisible="parent_id or cancel_state != 'requested'"
-                            confirm="Confirmer l'annulation demandee par Skybox ? L'ordre est arrete et les colis preleves sont remis a leur emplacement."/>
-                    <button name="action_cancel_refuse" string="Refuser l'annulation" type="object"
+                            confirm="Confirm the cancellation requested by Skybox? The order is stopped and picked parcels are put back in their location."/>
+                    <button name="action_cancel_refuse" string="Refuse cancellation" type="object"
                             invisible="parent_id or cancel_state != 'requested'"
-                            confirm="Refuser l'annulation ? La preparation continue a l'etape atteinte (motif du refus envoye a Skybox)."/>
-                    <button name="action_picking" string="Commencer le picking" type="object"
+                            confirm="Refuse the cancellation? Preparation continues at the reached step (refusal reason sent to Skybox)."/>
+                    <button name="action_picking" string="Start picking" type="object"
                             class="btn-primary" invisible="cancel_blocked or is_group or is_batch or state != 'new'"/>
                     <button name="action_picked" string="Picked" type="object"
                             class="btn-primary" invisible="cancel_blocked or is_group or is_batch or state not in ('new', 'picking')"/>
                     <button name="action_packed" string="Packed" type="object"
                             class="btn-primary" invisible="cancel_blocked or is_group or is_batch or state not in ('new', 'picking', 'picked')"/>
-                    <button name="action_ready" string="Pret a expedier" type="object"
+                    <button name="action_ready" string="Ready to ship" type="object"
                             invisible="cancel_blocked or is_group or is_batch or state not in ('new', 'picking', 'picked', 'packed')"/>
-                    <button name="action_dispatched" string="Expedie" type="object"
+                    <button name="action_dispatched" string="Shipped" type="object"
                             class="btn-primary" invisible="cancel_blocked or parent_id or is_batch or state != 'ready'"
-                            confirm="Le transporteur a pris le carton ? Le numero de suivi sera envoye au client."/>
-                    <button name="action_exception" string="Signaler une exception" type="object"
+                            confirm="Has the carrier taken the carton? The tracking number will be sent to the customer."/>
+                    <button name="action_exception" string="Report an exception" type="object"
                             class="btn-danger" invisible="cancel_blocked or is_batch or state in ('dispatched', 'cancelled')"/>
-                    <button name="action_resend" string="Renvoyer a Skybox" type="object"
+                    <button name="action_resend" string="Resend to Skybox" type="object"
                             invisible="not pending_status"/>
                     <field name="express_tracking_number" invisible="1"/>
                     <field name="express_pending" invisible="1"/>
                     <field name="express_legacy_multi" invisible="1"/>
                     <button name="action_express_redo_per_parcel" type="object"
-                            string="Refaire l'envoi Express par colis" icon="fa-scissors"
+                            string="Resend to Express per parcel" icon="fa-scissors"
                             class="btn-warning" invisible="not express_legacy_multi"
                             groups="skybox_custom.group_skybox_manager,skybox_custom.group_skybox_admin"
-                            confirm="Cet ordre a UNE seule expedition Express pour plusieurs colis (une etiquette pour plusieurs colis : interdit). Avez-vous annule cette expedition chez Express ? Elle sera effacee d'Odoo, puis chaque colis sera envoye avec sa propre etiquette (bouton Envoyer a Express, ou scan du packer)."/>
-                    <button name="action_send_express" string="Envoyer a Express" type="object"
+                            confirm="This order has ONE Express shipment for several parcels (one label for several parcels: not allowed). Did you cancel this shipment at Express? It will be erased from Odoo, then each parcel will be sent with its own label (Send to Express button, or packer scan)."/>
+                    <button name="action_send_express" string="Send to Express" type="object"
                             icon="fa-truck"
                             invisible="is_batch or not express_pending or state not in ('packed', 'ready', 'dispatched')"/>
-                    <button name="action_print_label" string="Imprimer l'etiquette" type="object"
+                    <button name="action_print_label" string="Print the label" type="object"
                             icon="fa-print" invisible="is_batch or not express_tracking_number"/>
-                    <button name="action_reset_new" string="Remettre en Nouveau" type="object"
+                    <button name="action_reset_new" string="Reset to New" type="object"
                             class="btn-primary" icon="fa-undo" invisible="is_batch or state != 'cancelled'"
-                            confirm="Remettre cet ordre en Nouveau ? Le picking est a refaire. Si Skybox l'a annule ou ne le connait pas, ses etapes ne seront pas acceptees par Skybox."/>
+                            confirm="Reset this order to New? Picking must be done again. If Skybox cancelled it or does not know it, its steps will not be accepted by Skybox."/>
                     <field name="state" widget="statusbar" invisible="is_batch"
                            statusbar_visible="new,picking,picked,packed,ready,dispatched"/>
                     <field name="batch_state" widget="statusbar" invisible="not is_batch"
@@ -269,92 +277,92 @@
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_order_history" type="object" class="oe_stat_button"
-                                icon="fa-history" string="Historique"/>
+                                icon="fa-history" string="History"/>
                         <button name="action_open_group" type="object" class="oe_stat_button"
                                 icon="fa-object-group" invisible="not parent_id">
                             <div class="o_stat_info">
-                                <span class="o_stat_text">Commande groupee</span>
+                                <span class="o_stat_text">Grouped order</span>
                                 <span class="o_stat_value"><field name="parent_skybill_number"/></span>
                             </div>
                         </button>
                         <button name="action_open_group" type="object" class="oe_stat_button"
                                 icon="fa-cubes" invisible="not is_group">
-                            <field name="child_count" widget="statinfo" string="Ordres"/>
+                            <field name="child_count" widget="statinfo" string="Orders"/>
                         </button>
                     </div>
                     <div class="alert alert-info" role="status" invisible="not is_group">
-                        <i class="fa fa-object-group me-1" title="Commande groupee"/>
-                        Commande groupee (consolidation) : un ordre par colis. Son statut suit
-                        ses ordres et est envoye a Skybox ; l'expedition (un seul carton) se fait ici
-                        quand tous les ordres sont prets.
+                        <i class="fa fa-object-group me-1" title="Grouped order"/>
+                        Grouped order (consolidation): one order per parcel. Its status follows
+                        its orders and is sent to Skybox; shipping (a single carton) is done here
+                        when all orders are ready.
                     </div>
                     <div class="alert alert-info" role="status" invisible="not parent_id">
-                        <i class="fa fa-object-group me-1" title="Commande groupee"/>
-                        Ordre de la commande groupee
+                        <i class="fa fa-object-group me-1" title="Grouped order"/>
+                        Order of the grouped order
                         <field name="parent_id" class="d-inline fw-bold" readonly="1"/>
-                        (Skybill <field name="parent_skybill_number" class="d-inline"/>) :
-                        l'expedition se fait sur la commande groupee.
+                        (Skybill <field name="parent_skybill_number" class="d-inline"/>):
+                        shipping is done on the grouped order.
                     </div>
                     <div class="alert alert-info" role="status" invisible="not is_batch">
                         <i class="fa fa-layer-group me-1" title="Batch"/>
-                        <strong>Batch (vague de picking)</strong> : regroupe des colis de
-                        plusieurs ordres Skybox, preleves ensemble par un picker. Quand le
-                        batch est termine, chaque colis passe en Picked sur son ordre Skybox
-                        d'origine (l'emballage et l'expedition se font ensuite ordre par ordre).
+                        <strong>Batch (picking wave)</strong>: groups parcels from
+                        several Skybox orders, picked together by one picker. When the
+                        batch is done, each parcel becomes Picked on its original Skybox
+                        order (packing and shipping are then done order by order).
                     </div>
                     <div class="alert alert-danger" role="alert"
                          invisible="state != 'cancelled'">
-                        Ordre annule par Skybox : <field name="cancel_reason" class="d-inline"/>
+                        Order cancelled by Skybox: <field name="cancel_reason" class="d-inline"/>
                     </div>
                     <div class="alert alert-warning" role="alert"
                          invisible="parent_id or cancel_state != 'requested'">
-                        <i class="fa fa-ban me-1" title="Annulation demandee"/>
-                        <strong>Skybox demande l'annulation de cet ordre</strong>
+                        <i class="fa fa-ban me-1" title="Cancellation requested"/>
+                        <strong>Skybox requests the cancellation of this order</strong>
                         (<field name="cancel_requested_by" class="d-inline"/>) :
                         <field name="cancel_reason" class="d-inline"/>.
-                        Etapes bloquees : confirmez l'annulation ou refusez-la.
+                        Steps blocked: confirm or refuse the cancellation.
                         <div class="mt-2">
-                            Motif du refus (optionnel) :
+                            Refusal reason (optional):
                             <field name="cancel_refuse_message" class="d-inline-block w-50"
-                                   placeholder="ex. Colis deja emballe"/>
+                                   placeholder="e.g. Parcel already packed"/>
                         </div>
                         <div invisible="not cancel_decision">
-                            Decision <field name="cancel_decision" class="d-inline"/> pas encore
-                            acceptee par Skybox : nouvel essai automatique.
+                            Decision <field name="cancel_decision" class="d-inline"/> not yet
+                            accepted by Skybox: automatic retry.
                             <field name="cancel_sync_message" class="d-inline"/>
                         </div>
                     </div>
                     <div class="alert alert-warning" role="alert"
                          invisible="not parent_id or not cancel_blocked">
-                        <i class="fa fa-ban me-1" title="Annulation demandee"/>
-                        Skybox demande l'annulation de la commande groupee : decision a prendre
-                        sur la commande groupee.
+                        <i class="fa fa-ban me-1" title="Cancellation requested"/>
+                        Skybox requests the cancellation of the grouped order: decide
+                        on the grouped order.
                     </div>
                     <div class="alert alert-info" role="status"
                          invisible="cancel_state != 'refused'">
-                        Annulation demandee par Skybox puis refusee : la preparation continue.
+                        Cancellation requested by Skybox, then refused: preparation continues.
                         <field name="cancel_sync_message" class="d-inline"/>
                     </div>
                     <div class="alert alert-warning" role="alert"
                          invisible="not has_exception">
-                        Exception signalee : <field name="exception_code" class="d-inline"/> -
+                        Exception reported: <field name="exception_code" class="d-inline"/> -
                         <field name="exception_message" class="d-inline"/>
                     </div>
                     <div class="alert alert-info" role="alert"
                          invisible="sync_state != 'pending'">
-                        Etape <field name="pending_status" class="d-inline"/> pas encore
-                        acceptee par Skybox : nouvel essai automatique toutes les 5 minutes.
+                        Step <field name="pending_status" class="d-inline"/> not yet
+                        accepted by Skybox: automatic retry every 5 minutes.
                     </div>
                     <div class="alert alert-danger" role="alert"
                          invisible="sync_state != 'error' or state == 'cancelled'">
-                        Envoi refuse par Skybox : <field name="sync_message" class="d-inline"/>
+                        Refused by Skybox: <field name="sync_message" class="d-inline"/>
                     </div>
                     <div class="oe_title">
                         <h1><field name="name"/></h1>
                         <field name="reference"/>
                     </div>
                     <group>
-                        <group string="Ordre">
+                        <group string="Order">
                             <field name="order_type"/>
                             <field name="priority"/>
                             <field name="agent_id" widget="many2one_avatar_user"/>
@@ -375,11 +383,11 @@
                             <field name="total_parcels"/>
                             <field name="total_weight"/>
                         </group>
-                        <group string="Client" invisible="is_batch">
+                        <group string="Customer" invisible="is_batch">
                             <field name="partner_id"/>
                             <field name="suite_number"/>
                         </group>
-                        <group string="Livrer a" invisible="is_batch">
+                        <group string="Deliver to" invisible="is_batch">
                             <field name="ship_to_name"/>
                             <field name="ship_to_phone"/>
                             <field name="ship_to_email"/>
@@ -392,7 +400,7 @@
                         </group>
                     </group>
                     <notebook>
-                        <page string="Colis a preparer" name="lines">
+                        <page string="Parcels to prepare" name="lines">
                             <field name="line_ids" readonly="is_batch">
                                 <list editable="bottom" create="0" delete="0">
                                     <field name="parcel_state" widget="badge"
@@ -405,15 +413,15 @@
                                     <field name="source_order_id" optional="show"
                                            column_invisible="not parent.is_batch"/>
                                     <button name="action_open_source_order" type="object"
-                                            string="Ouvrir l'ordre" icon="fa-external-link"
-                                            title="Ouvrir l'ordre Skybox pour l'emballer / l'expedier"
+                                            string="Open the order" icon="fa-external-link"
+                                            title="Open the Skybox order to pack / ship it"
                                             class="btn-link"
                                             column_invisible="not parent.is_batch"/>
                                     <field name="pick_state"/>
                                     <field name="tracking_number" readonly="1"/>
                                     <button name="action_view_products" type="object"
-                                            string="Produits" icon="fa-cubes" class="btn-link"
-                                            title="Voir les produits de ce colis"/>
+                                            string="Products" icon="fa-cubes" class="btn-link"
+                                            title="See the products of this parcel"/>
                                     <field name="parcel_id" optional="hide"/>
                                     <field name="location_id" optional="hide"/>
                                     <field name="wh_location_id" column_invisible="1"/>
@@ -424,6 +432,8 @@
                                     <field name="express_state" optional="show" widget="badge"
                                            decoration-success="express_state == 'sent'"
                                            decoration-danger="express_state == 'error'"
+                                           column_invisible="parent.is_batch or parent.is_group"/>
+                                    <field name="express_piece_label" optional="show"
                                            column_invisible="parent.is_batch or parent.is_group"/>
                                     <field name="express_tracking_number" optional="show"
                                            column_invisible="parent.is_batch or parent.is_group"/>
@@ -438,11 +448,11 @@
                                     <field name="height_cm" optional="hide" readonly="1"/>
                                     <field name="fragile" readonly="1"/>
                                     <button name="action_history" type="object"
-                                            icon="fa-history" title="Historique du colis"/>
+                                            icon="fa-history" title="Parcel history"/>
                                 </list>
                             </field>
                         </page>
-                        <page string="Ordres du regroupement" name="children" invisible="not is_group">
+                        <page string="Grouped orders" name="children" invisible="not is_group">
                             <field name="child_ids" readonly="1">
                                 <list>
                                     <field name="name"/>
@@ -457,21 +467,22 @@
                                 </list>
                             </field>
                         </page>
-                        <page string="Carton et expedition" name="shipping" invisible="is_batch">
+                        <page string="Carton and shipment" name="shipping" invisible="is_batch">
                             <group>
-                                <group string="Carton final (Packed)">
+                                <group string="Final carton (Packed)">
                                     <field name="package_code" placeholder="CTN-0001"/>
                                 </group>
-                                <group string="Expedition (Expedie)"
+                                <group string="Shipment (Shipped)"
                                        invisible="state not in ('ready', 'dispatched')">
                                     <field name="carrier" placeholder="DHL"
                                            readonly="state == 'dispatched'"/>
                                     <field name="carrier_tracking_number"
                                            readonly="state == 'dispatched'"/>
                                 </group>
-                                <group string="Transporteur Express">
+                                <group string="Express carrier">
                                     <field name="express_state"/>
                                     <field name="express_tracking_number"/>
+                                    <field name="express_shared_tracking" invisible="not express_shared_tracking"/>
                                     <field name="express_message"/>
                                     <field name="express_date"/>
                                     <field name="express_label" filename="express_label_filename"
@@ -486,7 +497,7 @@
                                 </group>
                             </group>
                         </page>
-                        <page string="Evenements" name="events">
+                        <page string="Events" name="events">
                             <field name="event_ids" readonly="1">
                                 <list>
                                     <field name="received_at"/>
@@ -539,53 +550,55 @@
                        filter_domain="[('line_ids.tracking_number', 'ilike', self)]"/>
                 <field name="reference"/>
                 <field name="agent_id"/>
-                <filter name="my_orders" string="Mes ordres"
+                <filter name="my_orders" string="My orders"
                         domain="[('agent_id', '=', uid)]"/>
-                <filter name="unassigned" string="Sans picker"
+                <filter name="unassigned" string="No picker"
                         domain="[('agent_id', '=', False)]"/>
-                <filter name="open" string="A preparer"
+                <filter name="open" string="To prepare"
                         domain="[('state', 'in', ('new', 'picking', 'picked', 'packed', 'ready'))]"/>
-                <filter name="sync_problem" string="Envoi Skybox a revoir"
+                <filter name="sync_problem" string="Skybox sending to review"
                         domain="[('sync_state', 'in', ('pending', 'error'))]"/>
-                <filter name="express_problem" string="Envoi Express en erreur"
+                <filter name="express_problem" string="Express shipment in error"
                         domain="[('express_state', '=', 'error')]"/>
-                <filter name="cancel_requested" string="Annulation demandee"
+                <filter name="cancel_requested" string="Cancellation requested"
                         domain="[('cancel_state', '=', 'requested')]"/>
-                <filter name="cancelled" string="Annules"
+                <filter name="cancelled" string="Cancelled"
                         domain="[('state', '=', 'cancelled')]"/>
-                <filter name="hide_cancelled" string="Masquer les annules"
+                <filter name="hide_cancelled" string="Hide cancelled"
                         domain="[('state', '!=', 'cancelled')]"/>
                 <separator/>
                 <filter name="batches" string="Batches"
                         domain="[('is_batch', '=', True)]"/>
-                <filter name="skybox_orders" string="Ordres Skybox"
+                <filter name="skybox_orders" string="Skybox orders"
                         domain="[('is_batch', '=', False)]"/>
-                <group expand="0" string="Regrouper par">
+                <group expand="0" string="Group by">
                     <filter name="group_batch" string="Batch" context="{'group_by': 'batch_group'}"/>
-                    <filter name="group_state" string="Statut" context="{'group_by': 'state'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
                     <filter name="group_agent" string="Picker" context="{'group_by': 'agent_id'}"/>
-                    <filter name="group_priority" string="Priorite" context="{'group_by': 'priority'}"/>
+                    <filter name="group_priority" string="Priority" context="{'group_by': 'priority'}"/>
                 </group>
             </search>
         </field>
     </record>
 
     <record id="action_skybox_preparation_order" model="ir.actions.act_window">
-        <field name="name">Ordres de preparation</field>
+        <field name="name">Preparation orders</field>
         <field name="res_model">skybox.preparation.order</field>
         <field name="view_mode">kanban,list,form</field>
-        <field name="domain">[('state', '!=', 'dispatched'), ('is_batch', '=', True)]</field>
+        <!-- Batches en cours + ordres Skybox emballes (sortis de leur batch :
+             colonnes Packed / Pret a expedier) ; un batch vide est supprime. -->
+        <field name="domain">[('state', '!=', 'dispatched'), ('parent_id', '=', False), '|', ('is_batch', '=', True), ('state', 'in', ('packed', 'ready'))]</field>
         <field name="context">{'search_default_hide_cancelled': 1}</field>
         <field name="search_view_id" ref="view_skybox_preparation_order_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Aucun ordre de preparation recu de Skybox
+                No preparation order received from Skybox
             </p>
         </field>
     </record>
 
     <record id="action_skybox_group_order" model="ir.actions.act_window">
-        <field name="name">Commandes groupees</field>
+        <field name="name">Grouped orders</field>
         <field name="res_model">skybox.preparation.order</field>
         <field name="view_mode">list,form</field>
         <field name="domain">[('is_group', '=', True)]</field>
@@ -593,15 +606,17 @@
         <field name="search_view_id" ref="view_skybox_preparation_order_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Aucune commande groupee (consolidation) pour le moment
+                No grouped order (consolidation) yet
             </p>
         </field>
     </record>
 
+    <!-- Tableau : batches (Nouveau -> Picked) puis une carte par colis
+         emballe (Packed -> Pret a expedier) : voir prep_board_views.xml. -->
     <menuitem id="menu_skybox_preparation_order"
               name="Preparation orders"
               parent="menu_skybox_tracking"
-              action="action_skybox_preparation_order"
+              action="action_skybox_prep_board"
               sequence="40"/>
 
     <!-- ============================================================ -->
@@ -611,20 +626,20 @@
         <field name="name">skybox.ready.line.list</field>
         <field name="model">skybox.preparation.order.line</field>
         <field name="arch" type="xml">
-            <list string="Colis a preparer" create="0" delete="0">
+            <list string="Parcels to prepare" create="0" delete="0">
                 <header>
                     <button name="action_create_batch" type="object"
-                            string="Creer un batch" class="btn-primary"/>
+                            string="Create a batch" class="btn-primary"/>
                 </header>
                 <field name="tracking_number"/>
-                <field name="order_id" string="Ordre Skybox"/>
-                <field name="order_partner_id" string="Client" optional="show"/>
+                <field name="order_id" string="Skybox order"/>
+                <field name="order_partner_id" string="Customer" optional="show"/>
                 <field name="skybill_number" optional="hide"/>
-                <field name="current_place" string="Emplacement"/>
+                <field name="current_place" string="Location"/>
                 <field name="weight" optional="show"/>
                 <field name="fragile" optional="show"/>
                 <button name="action_history" type="object"
-                        icon="fa-history" title="Historique du colis"/>
+                        icon="fa-history" title="Parcel history"/>
             </list>
         </field>
     </record>
@@ -636,11 +651,11 @@
             <search>
                 <field name="tracking_number"/>
                 <field name="order_id"/>
-                <field name="order_partner_id" string="Client"/>
-                <group expand="0" string="Regrouper par">
-                    <filter name="group_order" string="Ordre Skybox"
+                <field name="order_partner_id" string="Customer"/>
+                <group expand="0" string="Group by">
+                    <filter name="group_order" string="Skybox order"
                             context="{'group_by': 'order_id'}"/>
-                    <filter name="group_client" string="Client"
+                    <filter name="group_client" string="Customer"
                             context="{'group_by': 'order_partner_id'}"/>
                 </group>
             </search>
@@ -648,7 +663,7 @@
     </record>
 
     <record id="action_skybox_ready_lines" model="ir.actions.act_window">
-        <field name="name">Colis a preparer</field>
+        <field name="name">Parcels to prepare</field>
         <field name="res_model">skybox.preparation.order.line</field>
         <field name="view_mode">list</field>
         <field name="view_id" ref="view_skybox_ready_line_list"/>
@@ -656,17 +671,16 @@
         <field name="domain">[('order_id.is_batch', '=', False), ('order_id.is_group', '=', False), ('order_id.state', '=', 'new'), ('batched', '=', False)]</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Aucun colis en attente de preparation
+                No parcel waiting for preparation
             </p>
             <p>
-                Selectionnez des colis puis "Creer un batch" pour les prelever
-                ensemble, ou laissez le systeme creer les batches automatiquement.
+                Select parcels then "Create a batch" to pick them together, or let the system create batches automatically.
             </p>
         </field>
     </record>
 
     <menuitem id="menu_skybox_ready_lines"
-              name="Colis a preparer"
+              name="Parcels to prepare"
               parent="menu_skybox_tracking"
               action="action_skybox_ready_lines"
               sequence="39"/>

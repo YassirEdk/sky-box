@@ -1,21 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="cron_skybox_send_prealertes" model="ir.cron">
-        <field name="name">Skybox: verifier les receptions et creer les prealertes</field>
-        <field name="model_id" ref="stock.model_stock_picking"/>
-        <field name="state">code</field>
-        <field name="code">model._cron_match_prealertes()</field>
-        <field name="interval_number">1</field>
-        <field name="interval_type">hours</field>
-        <field name="active" eval="True"/>
-    </record>
-    <record id="cron_skybox_event_auto_reprocess" model="ir.cron">
-        <field name="name">Skybox: retraiter les evenements refuses (bag ouvert, colis inconnu)</field>
-        <field name="model_id" ref="model_skybox_event"/>
-        <field name="state">code</field>
-        <field name="code">model._cron_auto_reprocess()</field>
-        <field name="interval_number">10</field>
-        <field name="interval_type">minutes</field>
-        <field name="active" eval="True"/>
-    </record>
+    <!-- noupdate : la mise a jour du module ne reecrit jamais un cron
+         existant (sinon conflit "This cron task is currently being
+         executed" quand il tourne pendant la mise a jour). -->
+    <data noupdate="1">
+        <record id="cron_skybox_send_prealertes" model="ir.cron">
+            <field name="name">Skybox: verifier les receptions et creer les prealertes</field>
+            <field name="model_id" ref="stock.model_stock_picking"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_match_prealertes()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">hours</field>
+            <field name="active" eval="True"/>
+        </record>
+        <record id="cron_skybox_event_auto_reprocess" model="ir.cron">
+            <field name="name">Skybox: retraiter les evenements refuses (bag ouvert, colis inconnu)</field>
+            <field name="model_id" ref="model_skybox_event"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_auto_reprocess()</field>
+            <field name="interval_number">10</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
 </odoo>

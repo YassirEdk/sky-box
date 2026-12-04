@@ -1,21 +1,21 @@
 # -*- coding: utf-8 -*-
-from odoo import fields, models
+from odoo import _, fields, models
 from odoo.exceptions import UserError
 
 
 class SkyboxTransferWizard(models.TransientModel):
     _name = 'skybox.transfer.wizard'
-    _description = "Transferer la reception vers un nouvel emplacement"
+    _description = "Transfer the reception to a new location"
 
     picking_id = fields.Many2one(
         comodel_name='stock.picking', string="Reception", required=True,
     )
     current_location_id = fields.Many2one(
-        comodel_name='stock.location', string="Emplacement actuel",
+        comodel_name='stock.location', string="Current location",
         readonly=True,
     )
     new_location_id = fields.Many2one(
-        comodel_name='stock.location', string="Nouvel emplacement",
+        comodel_name='stock.location', string="New location",
         required=True,
     )
 
@@ -24,7 +24,7 @@ class SkyboxTransferWizard(models.TransientModel):
         self.ensure_one()
         old_location = self.picking_id.location_dest_id
         if self.new_location_id == old_location:
-            raise UserError("Le nouvel emplacement est identique a l'actuel.")
+            raise UserError(_("The new location is the same as the current one."))
         self.picking_id.location_dest_id = self.new_location_id
         self.picking_id._skybox_movement(
             'LOCATION_TRANSFER', self.new_location_id._skybox_position(),

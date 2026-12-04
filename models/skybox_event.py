@@ -60,7 +60,8 @@ REASON_CODES = {
 # preparation sont exclus : Skybox les considere refuses (il les relance).
 AUTO_RETRY_TYPES = ('PARCEL_PROCESSED', 'PARCEL_UPDATED', 'BAG_COMPLETED',
                     'PREALERT_COMPLETED')
-AUTO_RETRY_CODES = ('BAG_STILL_OPEN', 'UNKNOWN_PARCEL')
+# UNKNOWN_BAG : retraite des que le bag est cree dans Odoo.
+AUTO_RETRY_CODES = ('BAG_STILL_OPEN', 'UNKNOWN_PARCEL', 'UNKNOWN_BAG')
 AUTO_RETRY_DAYS = 3
 AUTO_RETRY_BATCH = 200
 
@@ -145,63 +146,62 @@ def to_int(value):
 
 class SkyboxEvent(models.Model):
     _name = 'skybox.event'
-    _description = "Evenement Skybox"
+    _description = "Skybox event"
     _order = 'id desc'
     _rec_name = 'event_id'
 
     event_id = fields.Char(string="Event ID", index=True, readonly=True)
-    event_type = fields.Char(string="Type d'evenement", index=True, readonly=True)
-    contract_version = fields.Integer(string="Version du contrat", readonly=True)
+    event_type = fields.Char(string="Event type", index=True, readonly=True)
+    contract_version = fields.Integer(string="Contract version", readonly=True)
     partner_code = fields.Char(string="Partner code", readonly=True)
     occurred_at = fields.Datetime(
-        string="Produit le", readonly=True,
-        help="occurredAt : moment du fait metier chez Skybox (identique a "
-             "chaque renvoi).")
+        string="Produced on", readonly=True,
+        help="occurredAt: when the business fact happened at Skybox (same on each resend).")
     enqueued_at = fields.Datetime(
-        string="Mis en file le", readonly=True,
-        help="enqueuedAt : moment ou Skybox a mis le message en file d'envoi.")
-    sent_at = fields.Datetime(string="Envoye le", readonly=True)
-    attempt = fields.Integer(string="Tentative", readonly=True)
-    tracking_number = fields.Char(string="Numero de tracking", index=True, readonly=True)
-    warehouse_code = fields.Char(string="Code entrepot", readonly=True)
-    order_ref = fields.Char(string="Ordre de preparation", readonly=True)
+        string="Queued on", readonly=True,
+        help="enqueuedAt: when Skybox queued the message for sending.")
+    sent_at = fields.Datetime(string="Sent on", readonly=True)
+    attempt = fields.Integer(string="Attempt", readonly=True)
+    tracking_number = fields.Char(string="Tracking number", index=True, readonly=True)
+    warehouse_code = fields.Char(string="Warehouse code", readonly=True)
+    order_ref = fields.Char(string="Preparation order", readonly=True)
     bag_code = fields.Char(string="Bag", readonly=True)
     revision = fields.Integer(string="Revision", readonly=True)
 
     received_at = fields.Datetime(
-        string="Recu le", default=fields.Datetime.now, readonly=True)
-    processed_at = fields.Datetime(string="Traite le", readonly=True)
+        string="Received on", default=fields.Datetime.now, readonly=True)
+    processed_at = fields.Datetime(string="Processed on", readonly=True)
     state = fields.Selection(
         selection=[
-            ('received', "Recu"),
-            ('accepted', "Accepte"),
-            ('rejected', "Rejete"),
-            ('error', "Erreur"),
+            ('received', "Received"),
+            ('accepted', "Accepted"),
+            ('rejected', "Rejected"),
+            ('error', "Error"),
         ],
-        string="Resultat", default='received', required=True, readonly=True,
+        string="Result", default='received', required=True, readonly=True,
         index=True,
     )
     ack_status = fields.Char(
-        string="ACK renvoye", readonly=True,
-        help="ACCEPTED, DUPLICATE, PARTIAL, PENDING, REJECTED ou ERROR (HTTP 500).")
+        string="ACK returned", readonly=True,
+        help="ACCEPTED, DUPLICATE, PARTIAL, PENDING, REJECTED or ERROR (HTTP 500).")
     reason_code = fields.Char(string="reasonCode", readonly=True)
     ack_parcels = fields.Text(
-        string="Detail par colis (PARTIAL)", readonly=True)
-    duplicate_count = fields.Integer(string="Doublons recus", readonly=True)
-    last_duplicate_at = fields.Datetime(string="Dernier doublon", readonly=True)
+        string="Detail per parcel (PARTIAL)", readonly=True)
+    duplicate_count = fields.Integer(string="Duplicates received", readonly=True)
+    last_duplicate_at = fields.Datetime(string="Last duplicate", readonly=True)
     message = fields.Text(string="Message", readonly=True)
     partner_reference = fields.Char(string="Partner reference", readonly=True)
-    payload = fields.Text(string="JSON recu", readonly=True)
+    payload = fields.Text(string="JSON received", readonly=True)
     api_key_id = fields.Many2one(
-        comodel_name='skybox.api.key', string="Cle API", readonly=True,
+        comodel_name='skybox.api.key', string="API key", readonly=True,
         ondelete='set null',
     )
     parcel_id = fields.Many2one(
-        comodel_name='skybox.parcel', string="Colis", readonly=True,
+        comodel_name='skybox.parcel', string="Parcels", readonly=True,
         ondelete='set null',
     )
     preparation_order_id = fields.Many2one(
-        comodel_name='skybox.preparation.order', string="Ordre de preparation",
+        comodel_name='skybox.preparation.order', string="Preparation order",
         readonly=True, ondelete='set null',
     )
     bag_id = fields.Many2one(
@@ -209,13 +209,13 @@ class SkyboxEvent(models.Model):
         ondelete='set null',
     )
     prealerte_id = fields.Many2one(
-        comodel_name='skybox.prealerte', string="Prealerte", readonly=True,
+        comodel_name='skybox.prealerte', string="Pre-alert", readonly=True,
         ondelete='set null',
     )
 
     _sql_constraints = [
         ('event_id_uniq', 'unique(event_id)',
-         "Un evenement Skybox avec ce eventId existe deja."),
+         "A Skybox event with this eventId already exists."),
     ]
 
     # ------------------------------------------------------------------
@@ -557,6 +557,16 @@ class SkyboxEvent(models.Model):
                 % (revision, previous))
         return parcel, True, "Revision %s appliquee." % revision
 
+    def _check_bags_exist(self, codes):
+        """codes : {champ: code bag}. Un code renseigne mais inconnu d'Odoo
+        -> REJECTED UNKNOWN_BAG (avec le champ et le code)."""
+        Package = self.env['stock.quant.package'].sudo()
+        missing = ["%s = %s" % (field, code.strip()) for field, code in codes.items()
+                   if code and code.strip() and not Package._skybox_find(code)]
+        if missing:
+            raise SkyboxEventRejected(
+                'UNKNOWN_BAG', "Bag inconnu d'Odoo (a creer dans Odoo) : %s" % ", ".join(missing))
+
     def _handle_parcel(self, data):
         """PARCEL_PROCESSED / PARCEL_UPDATED : etat complet du colis."""
         parcel_data = data.get('parcel')
@@ -567,6 +577,15 @@ class SkyboxEvent(models.Model):
             raise SkyboxEventRejected(
                 'MISSING_FIELD', "data.parcel.trackingNumber manquant.")
         self._check_warehouse(data.get('warehouseCode'))
+        # Bags cites par Skybox : ils doivent exister dans Odoo (les API ne
+        # creent jamais de bag). Bag inconnu -> REJECTED UNKNOWN_BAG ;
+        # l'evenement est retraite automatiquement quand le bag est cree.
+        reception_data = parcel_data.get('reception') or {}
+        self._check_bags_exist({
+            'reception.sourceBagCode': reception_data.get('sourceBagCode'),
+            'destinationBag.bagCode': (parcel_data.get('destinationBag') or {}).get('bagCode'),
+            'bagProgress.sourceBagCode': (data.get('bagProgress') or {}).get('sourceBagCode'),
+        })
         if self.event_type == 'PARCEL_PROCESSED':
             reception = parcel_data.get('reception') or {}
             progress = data.get('bagProgress') or {}

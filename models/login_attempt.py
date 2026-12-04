@@ -6,7 +6,7 @@ from odoo import api, fields, models
 
 class SkyboxLoginAttempt(models.Model):
     _name = 'skybox.login.attempt'
-    _description = "Tentative de connexion API (anti-brute-force)"
+    _description = "API login attempt (anti-brute-force)"
     _order = 'id desc'
 
     # Blocage apres MAX_FAILED echecs, pendant LOCK_MINUTES minutes.
@@ -17,11 +17,11 @@ class SkyboxLoginAttempt(models.Model):
     ANY_IP = '*'
     MAX_FAILED_ANY_IP = 20
 
-    ip = fields.Char(string="Adresse IP", index=True)
+    ip = fields.Char(string="IP address", index=True)
     login = fields.Char(string="Login", index=True)
-    failed_count = fields.Integer(string="Echecs", default=0)
-    last_attempt = fields.Datetime(string="Derniere tentative")
-    locked_until = fields.Datetime(string="Bloque jusqu'a")
+    failed_count = fields.Integer(string="Failures", default=0)
+    last_attempt = fields.Datetime(string="Last attempt")
+    locked_until = fields.Datetime(string="Blocked until")
 
     @api.model
     def _get_or_create(self, ip, login):

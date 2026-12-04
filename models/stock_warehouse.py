@@ -6,6 +6,6 @@ class StockWarehouse(models.Model):
     _inherit = 'stock.warehouse'
 
     skybox_code = fields.Char(
-        string="Code Skybox", index=True,
-        help="warehouseCode envoye par Skybox (ex: WH-2026-00003).",
+        string="Skybox code", index=True,
+        help="warehouseCode sent by Skybox (e.g. WH-2026-00003).",
     )

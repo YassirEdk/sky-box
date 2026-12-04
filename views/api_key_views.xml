@@ -6,7 +6,7 @@
         <field name="name">skybox.api.key.list</field>
         <field name="model">skybox.api.key</field>
         <field name="arch" type="xml">
-            <list string="Cles API" decoration-muted="not active">
+            <list string="API keys" decoration-muted="not active">
                 <field name="name"/>
                 <field name="api_type"/>
                 <field name="url"/>
@@ -25,17 +25,17 @@
         <field name="name">skybox.api.key.form</field>
         <field name="model">skybox.api.key</field>
         <field name="arch" type="xml">
-            <form string="Cle API">
+            <form string="API key">
                 <header>
-                    <button name="action_save" string="Enregistrer"
+                    <button name="action_save" string="Save"
                             type="object" class="btn-primary"/>
                     <button name="action_test_connectivity" string="Test connectivity"
                             type="object" class="btn-secondary"
                             invisible="api_type != 'api_externe'"/>
-                    <button name="action_generate_key" string="Generer la cle"
+                    <button name="action_generate_key" string="Generate the key"
                             type="object" class="btn-secondary"
                             invisible="api_type == 'api_externe'"
-                            confirm="Regenerer la cle invalidera l'ancienne. Continuer ?"/>
+                            confirm="Regenerating the key will invalidate the old one. Continue?"/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,success,failed"
                            invisible="api_type != 'api_externe'"/>
@@ -51,26 +51,26 @@
 
                     <!-- My API / Login : cle generee par Odoo -->
                     <group invisible="api_type == 'api_externe'">
-                        <group string="Cle generee">
+                        <group string="Generated key">
                             <field name="key" widget="password_eye" readonly="1"/>
                             <field name="last_used"/>
                             <field name="create_date"/>
                         </group>
                         <div class="text-muted" colspan="2" invisible="api_type != 'my_api'">
                             <p>
-                                Communiquez cette cle au programme externe.
-                                Cliquez sur <strong>Generer la cle</strong> pour
-                                en creer une nouvelle.
+                                Give this key to the external program.
+                                Click <strong>Generate the key</strong> to
+                                create a new one.
                             </p>
                         </div>
                         <div class="text-muted" colspan="2" invisible="api_type != 'login'">
                             <p>
-                                Donnez cette cle au programme externe pour qu'il
-                                authentifie les utilisateurs Odoo via
-                                <strong>POST /skybox/api/login</strong> avec
+                                Give this key to the external program so it can
+                                authenticate Odoo users via
+                                <strong>POST /skybox/api/login</strong> with
                                 <code>{"api_key": "...", "email": "...", "password": "..."}</code>.
-                                Odoo verifie l'email et le mot de passe et renvoie
-                                le resultat.
+                                Odoo checks the email and password and returns
+                                the result.
                             </p>
                         </div>
                     </group>
@@ -81,24 +81,24 @@
                             <field name="callback_url" widget="CopyClipboardChar"/>
                             <field name="partner_code" placeholder="ODOO_MA_TEST"/>
                         </group>
-                        <group string="Authentification">
+                        <group string="Authentication">
                             <field name="auth_type"/>
                             <field name="header_name" invisible="auth_type != 'header'"/>
                             <field name="query_param" invisible="auth_type != 'query'"/>
                         </group>
                         <div class="text-muted" colspan="2">
                             <p>
-                                Skybox envoie ses evenements en
-                                <strong>POST /skybox/events</strong> (JSON) avec
-                                cette cle (Bearer, en-tete ou parametre d'URL
-                                selon l'authentification choisie). Les evenements
-                                recus sont visibles dans
-                                <strong>Configuration &gt; Evenements Skybox</strong>.
+                                Skybox sends its events with
+                                <strong>POST /skybox/events</strong> (JSON) using
+                                this key (Bearer, header or URL parameter
+                                depending on the chosen authentication). Received
+                                events are visible in
+                                <strong>Configuration &gt; Skybox events</strong>.
                             </p>
                             <p>
-                                Test de connectivite : <strong>GET /skybox/ping</strong>
-                                avec la meme cle : 200 (OK), 401 (cle invalide)
-                                ou 500 (erreur Odoo).
+                                Connectivity test: <strong>GET /skybox/ping</strong>
+                                with the same key: 200 (OK), 401 (invalid key)
+                                or 500 (Odoo error).
                             </p>
                         </div>
                     </group>
@@ -110,16 +110,16 @@
                             <field name="key" widget="password_eye"/>
                             <field name="token" widget="password_eye"/>
                         </group>
-                        <group string="Authentification">
+                        <group string="Authentication">
                             <field name="auth_type"/>
                             <field name="header_name" invisible="auth_type != 'header'"/>
                             <field name="query_param" invisible="auth_type != 'query'"/>
                         </group>
-                        <group string="Check des receptions">
+                        <group string="Receptions check">
                             <field name="warehouse_code" placeholder="WH-CASA-01"/>
                             <field name="operator_code" placeholder="ODOO-AGENT-01"/>
                         </group>
-                        <group string="Dernier test">
+                        <group string="Last test">
                             <field name="last_test_message" readonly="1"/>
                             <field name="create_date"/>
                         </group>
@@ -138,12 +138,12 @@
                 <field name="name"/>
                 <field name="url"/>
                 <filter name="my_api" string="My API" domain="[('api_type', '=', 'my_api')]"/>
-                <filter name="api_externe" string="API externe" domain="[('api_type', '=', 'api_externe')]"/>
+                <filter name="api_externe" string="External API" domain="[('api_type', '=', 'api_externe')]"/>
                 <separator/>
-                <filter name="actif" string="Actif" domain="[('active', '=', True)]"/>
-                <filter name="inactif" string="Inactif" domain="[('active', '=', False)]"/>
-                <group expand="0" string="Regrouper par">
-                    <filter name="group_type" string="Type d'API"
+                <filter name="actif" string="Active" domain="[('active', '=', True)]"/>
+                <filter name="inactif" string="Inactive" domain="[('active', '=', False)]"/>
+                <group expand="0" string="Group by">
+                    <filter name="group_type" string="API type"
                             context="{'group_by': 'api_type'}"/>
                 </group>
             </search>
@@ -159,7 +159,7 @@
         <field name="search_view_id" ref="view_skybox_api_key_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Aucune cle API pour le moment
+                No API key yet
             </p>
         </field>
     </record>

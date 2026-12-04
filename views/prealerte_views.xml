@@ -6,8 +6,13 @@
         <field name="name">skybox.prealerte.form</field>
         <field name="model">skybox.prealerte</field>
         <field name="arch" type="xml">
-            <form string="Prealerte">
+            <form string="Pre-alert">
                 <header>
+                    <button name="action_demo_process" type="object"
+                            string="Simulate Skybox processing (demo)"
+                            class="btn-secondary" groups="base.group_system"
+                            invisible="processing_state == 'processed' or not tracking_number"
+                            confirm="Generate a DEMO Skybox processing (skybill, measures, customer) for this parcel?"/>
                     <field name="processing_state" widget="statusbar"
                            statusbar_visible="not_processed,processed"/>
                 </header>
@@ -16,7 +21,7 @@
                         <h1><field name="name" readonly="1"/></h1>
                     </div>
                     <group>
-                        <group string="Informations transporteur">
+                        <group string="Carrier information">
                             <field name="tracking_id"/>
                             <field name="skybill"/>
                             <field name="tracking_number"/>
@@ -25,7 +30,7 @@
                             <field name="bag_id"/>
                             <field name="delivery_date"/>
                         </group>
-                        <group string="Valeur">
+                        <group string="Value">
                             <field name="currency_id" groups="base.group_multi_currency"/>
                             <field name="declared_value"/>
                             <field name="line_total"/>
@@ -33,7 +38,7 @@
                             <field name="invoice_filename" invisible="1"/>
                         </group>
                     </group>
-                    <group string="Client">
+                    <group string="Customer">
                         <group>
                             <field name="partner_id"/>
                             <field name="partner_ref"/>
@@ -44,7 +49,7 @@
                         </group>
                     </group>
                     <notebook>
-                        <page string="Articles declares" name="items">
+                        <page string="Declared items" name="items">
                             <field name="line_ids">
                                 <list editable="bottom">
                                     <field name="description"/>
@@ -59,7 +64,7 @@
                                 </list>
                             </field>
                         </page>
-                        <page string="Matching colis recu" name="matching">
+                        <page string="Received parcel matching" name="matching">
                             <group>
                                 <group>
                                     <field name="matched_package_ref"/>
@@ -74,7 +79,7 @@
                                     <field name="volumetric_weight"/>
                                     <field name="chargeable_weight"/>
                                     <field name="parcel_ids" widget="many2many_tags"
-                                           string="Colis Skybox" invisible="not parcel_ids"/>
+                                           string="Skybox parcels" invisible="not parcel_ids"/>
                                 </group>
                             </group>
                         </page>
@@ -90,7 +95,13 @@
         <field name="name">skybox.prealerte.list</field>
         <field name="model">skybox.prealerte</field>
         <field name="arch" type="xml">
-            <list string="Prealertes">
+            <list string="Pre-alerts">
+                <header>
+                    <button name="action_demo_process" type="object"
+                            string="Simulate Skybox processing (demo)"
+                            groups="base.group_system"
+                            confirm="Generate a DEMO Skybox processing for the selected pre-alerts?"/>
+                </header>
                 <field name="name"/>
                 <field name="partner_id"/>
                 <field name="skybill"/>
@@ -123,10 +134,10 @@
                         domain="[('processing_state', '=', 'processed')]"/>
                 <filter name="not_processed" string="Not processed"
                         domain="[('processing_state', '=', 'not_processed')]"/>
-                <group expand="0" string="Regrouper par">
-                    <filter name="group_courier" string="Transporteur"
+                <group expand="0" string="Group by">
+                    <filter name="group_courier" string="Carrier"
                             context="{'group_by': 'courier_id'}"/>
-                    <filter name="group_processing_state" string="Traitement Skybox"
+                    <filter name="group_processing_state" string="Skybox processing"
                             context="{'group_by': 'processing_state'}"/>
                 </group>
             </search>
@@ -170,7 +181,7 @@
                             </div>
                             <div class="o_skybox_card_body">
                                 <div t-if="record.tracking_number.raw_value" class="o_skybox_line text-truncate">
-                                    <i class="fa fa-truck o_skybox_ico" title="Numero de tracking"/>
+                                    <i class="fa fa-truck o_skybox_ico" title="Tracking number"/>
                                     <field name="tracking_number"/>
                                 </div>
                                 <div t-if="record.suite_number.raw_value" class="o_skybox_line text-truncate">
@@ -178,13 +189,13 @@
                                     <field name="suite_number"/>
                                 </div>
                                 <div t-if="record.courier_id.raw_value" class="o_skybox_line text-truncate">
-                                    <i class="fa fa-building o_skybox_ico" title="Transporteur"/>
+                                    <i class="fa fa-building o_skybox_ico" title="Carrier"/>
                                     <field name="courier_id"/>
                                 </div>
                             </div>
                             <div class="o_skybox_card_foot">
                                 <span t-if="record.delivery_date.raw_value" class="text-muted">
-                                    <i class="fa fa-calendar me-1" title="Date estimee"/>
+                                    <i class="fa fa-calendar me-1" title="Estimated date"/>
                                     <field name="delivery_date"/>
                                 </span>
                                 <span t-else=""/>
@@ -202,20 +213,20 @@
 
     <!-- Action -->
     <record id="action_skybox_prealerte" model="ir.actions.act_window">
-        <field name="name">Les prealertes</field>
+        <field name="name">Pre-alerts</field>
         <field name="res_model">skybox.prealerte</field>
         <field name="view_mode">list,kanban,form</field>
         <field name="domain">[('skybox_past', '=', False)]</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Aucune prealerte pour le moment
+                No pre-alert yet
             </p>
         </field>
     </record>
 
     <!-- Menus -->
     <menuitem id="menu_skybox_prealerte"
-              name="Gestion des prealertes"
+              name="Pre-alerts management"
               parent="menu_skybox_root"
               action="action_skybox_prealerte"
               sequence="10"/>

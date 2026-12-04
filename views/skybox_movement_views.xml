@@ -5,7 +5,7 @@
         <field name="name">skybox.movement.list</field>
         <field name="model">skybox.movement</field>
         <field name="arch" type="xml">
-            <list string="Mouvements d'entrepot" create="0" edit="0"
+            <list string="Warehouse movements" create="0" edit="0"
                   decoration-danger="state == 'refused'"
                   decoration-warning="state == 'pending'">
                 <field name="movement_ref"/>
@@ -30,18 +30,18 @@
         <field name="name">skybox.movement.form</field>
         <field name="model">skybox.movement</field>
         <field name="arch" type="xml">
-            <form string="Mouvement d'entrepot" create="0" edit="0">
+            <form string="Warehouse movement" create="0" edit="0">
                 <header>
-                    <button name="action_resend" string="Renvoyer" type="object"
+                    <button name="action_resend" string="Resend" type="object"
                             class="btn-primary" invisible="state != 'refused'"/>
-                    <button name="action_resend_duplicate" string="Renvoyer (nouvel ID)"
+                    <button name="action_resend_duplicate" string="Resend (new ID)"
                             type="object" class="btn-primary"
                             invisible="state != 'sent' or not duplicate"/>
                     <field name="state" widget="statusbar" statusbar_visible="pending,sent"/>
                 </header>
                 <sheet>
                     <div class="alert alert-danger" role="alert" invisible="state != 'refused'">
-                        Refuse par Skybox : <field name="error_code" class="d-inline"/> -
+                        Refused by Skybox: <field name="error_code" class="d-inline"/> -
                         <field name="message" class="d-inline"/>
                     </div>
                     <div class="oe_title">
@@ -49,7 +49,7 @@
                         <field name="movement_type"/>
                     </div>
                     <group>
-                        <group string="Colis">
+                        <group string="Parcels">
                             <field name="tracking_number"/>
                             <field name="bag_code" invisible="not bag_code"/>
                             <field name="warehouse_code"/>
@@ -63,12 +63,12 @@
                             <field name="reason_code"/>
                             <field name="notes"/>
                         </group>
-                        <group string="Liens Odoo">
+                        <group string="Odoo links">
                             <field name="partner_reference"/>
                             <field name="picking_id"/>
                             <field name="preparation_order_id"/>
                         </group>
-                        <group string="Reponse Skybox">
+                        <group string="Skybox response">
                             <field name="sent_at"/>
                             <field name="attempts"/>
                             <field name="duplicate"/>
@@ -78,15 +78,15 @@
                         </group>
                     </group>
                     <notebook>
-                        <page string="Requete / Reponse" name="log">
+                        <page string="Request / Response" name="log">
                             <group>
                                 <field name="response_code"/>
                             </group>
-                            <group string="Requete envoyee a Skybox">
+                            <group string="Request sent to Skybox">
                                 <field name="request_json" nolabel="1" colspan="2"
                                        widget="code" options="{'mode': 'javascript'}"/>
                             </group>
-                            <group string="Reponse de Skybox">
+                            <group string="Skybox response">
                                 <field name="response_json" nolabel="1" colspan="2"
                                        widget="code" options="{'mode': 'javascript'}"/>
                             </group>
@@ -111,44 +111,49 @@
                 <field name="tracking_number"/>
                 <field name="movement_ref"/>
                 <field name="partner_reference"/>
-                <filter name="pending" string="A envoyer" domain="[('state', '=', 'pending')]"/>
-                <filter name="refused" string="Refuses" domain="[('state', '=', 'refused')]"/>
-                <filter name="warnings" string="Avec avertissement" domain="[('warnings', '!=', False)]"/>
-                <group expand="0" string="Regrouper par">
+                <filter name="pending" string="To send" domain="[('state', '=', 'pending')]"/>
+                <filter name="refused" string="Refused" domain="[('state', '=', 'refused')]"/>
+                <filter name="warnings" string="With warning" domain="[('warnings', '!=', False)]"/>
+                <group expand="0" string="Group by">
                     <filter name="group_type" string="Type" context="{'group_by': 'movement_type'}"/>
-                    <filter name="group_tracking" string="Colis" context="{'group_by': 'tracking_number'}"/>
-                    <filter name="group_state" string="Statut" context="{'group_by': 'state'}"/>
+                    <filter name="group_tracking" string="Parcels" context="{'group_by': 'tracking_number'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
                 </group>
             </search>
         </field>
     </record>
 
     <record id="action_skybox_movement" model="ir.actions.act_window">
-        <field name="name">Mouvements d'entrepot</field>
+        <field name="name">Warehouse movements</field>
         <field name="res_model">skybox.movement</field>
         <field name="view_mode">list,form</field>
         <field name="search_view_id" ref="view_skybox_movement_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Aucun mouvement envoye a Skybox pour le moment
+                No movement sent to Skybox yet
             </p>
         </field>
     </record>
 
     <menuitem id="menu_skybox_movement"
-              name="Mouvements d'entrepot"
+              name="Warehouse movements"
               parent="menu_skybox_configuration"
               action="action_skybox_movement"
               sequence="25"/>
 
-    <record id="cron_skybox_send_movements" model="ir.cron">
-        <field name="name">Skybox: envoyer les mouvements d'entrepot</field>
-        <field name="model_id" ref="model_skybox_movement"/>
-        <field name="state">code</field>
-        <field name="code">model._cron_send()</field>
-        <field name="interval_number">1</field>
-        <field name="interval_type">minutes</field>
-        <field name="active" eval="True"/>
-    </record>
+    <!-- noupdate : la mise a jour du module ne reecrit jamais ce cron (il
+         tourne chaque minute : sinon conflit "cron task is currently being
+         executed" pendant la mise a jour). -->
+    <data noupdate="1">
+        <record id="cron_skybox_send_movements" model="ir.cron">
+            <field name="name">Skybox: send warehouse movements</field>
+            <field name="model_id" ref="model_skybox_movement"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_send()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
 
 </odoo>

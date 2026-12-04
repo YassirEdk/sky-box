@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import logging
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
@@ -17,7 +17,7 @@ class StockPicking(models.Model):
             ('processed', "Processed"),
             ('canceled', "Canceled"),
         ],
-        string="Statut", default='receipt', required=True, copy=False,
+        string="Status", default='receipt', required=True, copy=False,
     )
     prealerte_status = fields.Selection(
         selection=[
@@ -25,33 +25,36 @@ class StockPicking(models.Model):
             ('matched', "Matched"),
             ('not_found', "Not found"),
         ],
-        string="Prealertes", default='ready_to_match', required=True, copy=False,
+        string="Pre-alerts", default='ready_to_match', required=True, copy=False,
     )
-    tracking_number = fields.Char(string="Numero de tracking")
-    suite_number = fields.Char(string="Suite du client")
+    tracking_number = fields.Char(string="Tracking number")
+    suite_number = fields.Char(string="Customer suite")
     courier_id = fields.Many2one(
-        comodel_name='skybox.courier', string="Transporteur",
+        comodel_name='skybox.courier', string="Carrier",
     )
     client_id = fields.Many2one(
-        comodel_name='res.partner', string="Client",
+        comodel_name='res.partner', string="Customer",
     )
-    client_ref = fields.Char(string="Reference client")
+    client_ref = fields.Char(string="Customer reference")
     bag = fields.Many2one(
         comodel_name='stock.quant.package', string="Bag",
     )
     notes = fields.Text(string="Notes")
+    skybox_reception_id = fields.Many2one(
+        comodel_name='skybox.reception', string="Reception", index=True,
+        readonly=True, copy=False, ondelete='set null',
+        help="Reference shared by the parcels received in the same bag (mobile app).")
 
     skybox_past = fields.Boolean(
-        string="Termine (Past orders)", index=True, copy=False, readonly=True,
-        help="Expedie : l'ordre de preparation est termine, visible "
-             "uniquement dans Past orders.")
+        string="Done (Past orders)", index=True, copy=False, readonly=True,
+        help="Shipped: the preparation order is finished, visible only in Past orders.")
 
     history_ids = fields.One2many(
         comodel_name='skybox.picking.history', inverse_name='picking_id',
-        string="Historique",
+        string="History",
     )
     history_count = fields.Integer(
-        string="Historique", compute='_compute_history_count',
+        string="History", compute='_compute_history_count',
     )
 
     @api.depends('history_ids')
@@ -303,12 +306,14 @@ class StockPicking(models.Model):
             ('api_type', '=', 'api_externe'),
         ]):
             raise UserError(
-                "Aucune API externe active n'est configuree "
-                "(menu Configuration > API management).")
+                _("No active external API is configured (menu Configuration > API management)."))
 
-        pickings = self.filtered(lambda p: p.tracking_number)
+        # Seules les receptions "Ready to match" partent au backoffice : les
+        # "Not found" et "Matched" selectionnees sont ignorees.
+        pickings = self.filtered(
+            lambda p: p.tracking_number and p.prealerte_status == 'ready_to_match')
         if not pickings:
-            raise UserError("Aucun numero de tracking a verifier.")
+            raise UserError(_("No 'Ready to match' reception in the selection (Not found / Matched receptions are not sent)."))
 
         details = pickings._match_prealertes()
         created = sum(1 for d in details if d['prealerte_id'])
@@ -334,6 +339,67 @@ class StockPicking(models.Model):
             'res_id': wizard.id,
             'target': 'new',
         }
+
+    def _prepare_local_prealerte_vals(self):
+        """Valeurs d'une prealerte construite a partir de la reception
+        (utilise quand le backoffice ne connait pas le tracking)."""
+        self.ensure_one()
+        track = self.env['skybox.tracking'].search(
+            [('tracking_number', '=ilike', self.tracking_number)], limit=1)
+        line_vals = [(0, 0, {
+            'description': move.product_id.display_name or move.name or '/',
+            'quantity': move.product_uom_qty or 1.0,
+        }) for move in self.move_ids_without_package
+            if move.state != 'cancel']
+        return {
+            'tracking_number': self.tracking_number,
+            'suite_number': self.suite_number or track.suite_number,
+            'courier_id': (self.courier_id or track.courier_id).id,
+            'partner_id': (self.client_id or self.partner_id).id,
+            'tracking_id': track.id,
+            'matched_package_ref': self.name,
+            'notes': self.notes,
+            'line_ids': line_vals,
+        }
+
+    def action_create_prealerte(self):
+        """Bouton 'Creer prealerte' : cree (ou retrouve) la prealerte de
+        chaque reception a partir de ses propres infos, la rattache et passe
+        la reception en 'matched'. Ouvre les prealertes concernees."""
+        pickings = self.filtered(
+            lambda p: p.picking_type_code == 'incoming' and p.tracking_number)
+        if not pickings:
+            raise UserError(_("No reception with a tracking number."))
+        Prealerte = self.env['skybox.prealerte']
+        prealertes = Prealerte.browse()
+        for picking in pickings:
+            prealerte = Prealerte.search(
+                [('tracking_number', '=ilike', picking.tracking_number)],
+                limit=1)
+            if not prealerte:
+                prealerte = Prealerte.create(
+                    picking._prepare_local_prealerte_vals())
+                prealerte.message_post(body="Prealerte creee depuis la "
+                                            "reception %s." % picking.name)
+            elif not prealerte.tracking_id:
+                track = self.env['skybox.tracking'].search(
+                    [('tracking_number', '=ilike', picking.tracking_number)],
+                    limit=1)
+                if track:
+                    prealerte.tracking_id = track
+            picking.prealerte_status = 'matched'
+            prealertes |= prealerte
+        action = {
+            'type': 'ir.actions.act_window',
+            'name': "Prealertes",
+            'res_model': 'skybox.prealerte',
+        }
+        if len(prealertes) == 1:
+            action.update(view_mode='form', res_id=prealertes.id)
+        else:
+            action.update(view_mode='list,form',
+                          domain=[('id', 'in', prealertes.ids)])
+        return action
 
     @api.model
     def _cron_match_prealertes(self):

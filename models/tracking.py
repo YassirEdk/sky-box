@@ -18,40 +18,40 @@ class SkyboxTracking(models.Model):
     )
 
     _sql_constraints = [
-        ('name_uniq', 'unique(name)', "La reference du tracking doit etre unique."),
+        ('name_uniq', 'unique(name)', "The tracking reference must be unique."),
     ]
     tracking_number = fields.Char(
-        string="Numero de tracking", tracking=True,
+        string="Tracking number", tracking=True,
     )
     suite_number = fields.Char(
-        string="Suite du client", tracking=True,
+        string="Customer suite", tracking=True,
     )
     courier_id = fields.Many2one(
-        comodel_name='skybox.courier', string="Transporteur", tracking=True,
+        comodel_name='skybox.courier', string="Carrier", tracking=True,
     )
     state = fields.Selection(
         selection=[
-            ('to_send', "A envoyer"),
-            ('sent', "Envoye"),
-            ('error', "Erreur"),
+            ('to_send', "To send"),
+            ('sent', "Sent"),
+            ('error', "Error"),
         ],
-        string="Statut", default='to_send', required=True, tracking=True,
+        string="Status", default='to_send', required=True, tracking=True,
         copy=False,
     )
-    sent_date = fields.Datetime(string="Date d'envoi", readonly=True, copy=False)
+    sent_date = fields.Datetime(string="Sending date", readonly=True, copy=False)
     notes = fields.Text(string="Notes")
 
     # --- Client (repris de la prealerte liee) ---
     prealerte_ids = fields.One2many(
         comodel_name='skybox.prealerte', inverse_name='tracking_id',
-        string="Prealertes",
+        string="Pre-alerts",
     )
     client_id = fields.Many2one(
-        comodel_name='res.partner', string="Client",
+        comodel_name='res.partner', string="Customer",
         compute='_compute_client', store=True,
     )
     client_ref = fields.Char(
-        string="Reference client", compute='_compute_client', store=True,
+        string="Customer reference", compute='_compute_client', store=True,
     )
 
     @api.depends('prealerte_ids', 'prealerte_ids.partner_id',

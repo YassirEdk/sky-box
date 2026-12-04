@@ -4,6 +4,7 @@ from . import hr_employee
 from . import courier
 from . import bag_type
 from . import stock_picking
+from . import skybox_reception
 from . import quant_package
 from . import picking_history
 from . import store_wizard
@@ -32,3 +33,6 @@ from . import manifest
 from . import express
 from . import print_job
 from . import batch_bag_wizard
+from . import shiplik
+from . import prep_board
+from . import carton_bag

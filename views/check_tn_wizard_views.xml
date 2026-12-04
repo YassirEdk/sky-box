@@ -5,12 +5,12 @@
         <field name="name">skybox.check.tn.wizard.form</field>
         <field name="model">skybox.check.tn.wizard</field>
         <field name="arch" type="xml">
-            <form string="Resultat Check TN">
+            <form string="Check TN result">
                 <div class="alert alert-info" role="status">
                     <field name="summary"/>
                 </div>
                 <field name="line_ids" readonly="1">
-                    <list string="Resultats" create="false" delete="false"
+                    <list string="Results" create="false" delete="false"
                           decoration-success="prealerte_id or status == 'ALREADY_PROCESSED'"
                           decoration-warning="not prealerte_id and status == 'PREALERT_NOT_FOUND'"
                           decoration-danger="not prealerte_id and status not in ('PREALERT_NOT_FOUND', 'PREALERT_FOUND', 'ALREADY_PROCESSED')">
@@ -25,7 +25,7 @@
                     </list>
                 </field>
                 <footer>
-                    <button string="Fermer" class="btn-primary" special="cancel"/>
+                    <button string="Close" class="btn-primary" special="cancel"/>
                 </footer>
             </form>
         </field>

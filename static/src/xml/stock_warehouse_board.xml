@@ -33,7 +33,7 @@
                             <span class="o_skybox_aisle_stats">
                                 <strong t-esc="group.total"/> colis
                                 <span class="o_skybox_dash_sep">·</span>
-                                <t t-esc="group.occupied"/>/<t t-esc="group.zones.length"/> occupees
+                                <t t-esc="group.occupied"/>/<t t-esc="group.zones.length"/> occupied
                             </span>
                         </header>
                         <div class="o_skybox_slots">
@@ -48,17 +48,17 @@
                                     t-on-click="() => this.select(zone.id)">
                                 <!-- Pastille d'alerte : colis en stock depuis N jours ou plus (Parametres) -->
                                 <span t-if="zone.alertCount" class="o_skybox_slot_badge"
-                                      t-att-title="zone.alertCount + ' colis en stock depuis ' + board.alertDays + ' jours ou plus'"
+                                      t-att-title="alertTitle(zone)"
                                       t-esc="zone.alertCount > 99 ? '99+' : zone.alertCount"/>
                                 <!-- Code + nombre de colis -->
                                 <span class="o_skybox_slot_top">
                                     <span class="o_skybox_slot_code" t-esc="zone.code"/>
-                                    <span t-if="zone.hasMark" class="o_skybox_slot_ping" title="Mouvement recent"/>
+                                    <span t-if="zone.hasMark" class="o_skybox_slot_ping" title="Recent movement"/>
                                     <span class="o_skybox_slot_count">
                                         <span class="o_skybox_slot_count_value">
                                             <t t-if="map.filtering"><t t-esc="zone.visible.length"/><small>/</small></t><t t-esc="zone.items.length"/>
                                         </span>
-                                        <span class="o_skybox_slot_count_label">colis</span>
+                                        <span class="o_skybox_slot_count_label">parcels</span>
                                     </span>
                                 </span>
                                 <!-- Etagere : une boite par colis, couleur = anciennete -->
@@ -73,11 +73,11 @@
                                 </span>
                                 <!-- Plus ancien colis -->
                                 <span class="o_skybox_slot_foot">
-                                    <span t-if="zone.oldestAge" class="o_skybox_slot_age" title="Colis le plus ancien">
+                                    <span t-if="zone.oldestAge" class="o_skybox_slot_age" title="Oldest parcel">
                                         <i class="fa fa-hourglass-half me-1"/><t t-esc="zone.oldestAge"/>
                                     </span>
                                     <span t-elif="!zone.items.length" class="o_skybox_slot_free">
-                                        <i class="fa fa-check me-1"/>Libre
+                                        <i class="fa fa-check me-1"/>Free
                                     </span>
                                 </span>
                             </button>
@@ -85,7 +85,7 @@
                     </section>
                     <div t-if="!map.count" class="o_skybox_zone_placeholder o_skybox_map_empty">
                         <i class="fa fa-check-circle"/>
-                        <span>Toutes les zones sont vides</span>
+                        <span>All zones are empty</span>
                     </div>
                 </div>
 
@@ -98,7 +98,7 @@
                 </aside>
                 <div t-elif="map.count" class="o_skybox_drawer_hint">
                     <i class="fa fa-hand-pointer-o"/>
-                    <span>Cliquez sur une zone pour voir ses colis</span>
+                    <span>Click a zone to see its parcels</span>
                 </div>
             </div>
         </t>
@@ -110,37 +110,37 @@
                     <div class="o_skybox_search">
                         <i class="fa fa-search"/>
                         <input type="search" class="o_input bg-view"
-                            placeholder="Chercher un colis, un client, un produit..."
+                            placeholder="Search a parcel, a customer, a product..."
                             t-att-value="board.query" t-on-input="onSearchInput"/>
                     </div>
                     <span t-if="isFiltering" class="o_skybox_dash_matches">
-                        <strong t-esc="s.matches"/> resultat<t t-if="s.matches > 1">s</t>
+                        <strong t-esc="s.matches"/> <t t-esc="resultsLabel(s.matches)"/>
                         <button type="button" class="btn btn-link btn-sm p-0 ms-2" t-on-click="clearFilters">
-                            <i class="fa fa-times me-1"/>Effacer
+                            <i class="fa fa-times me-1"/>Clear
                         </button>
                     </span>
-                    <div class="btn-group btn-group-sm o_skybox_mode" role="group" aria-label="Affichage">
+                    <div class="btn-group btn-group-sm o_skybox_mode" role="group" aria-label="Display">
                         <button type="button" class="btn"
                                 t-att-class="board.mode === 'map' ? 'btn-primary' : 'btn-secondary'"
-                                title="Plan : une tuile par emplacement"
+                                title="Map: one tile per location"
                                 t-on-click="() => this.setMode('map')">
-                            <i class="fa fa-th me-1"/>Plan
+                            <i class="fa fa-th me-1"/>Map
                         </button>
                         <button type="button" class="btn"
                                 t-att-class="board.mode === 'lanes' ? 'btn-primary' : 'btn-secondary'"
-                                title="Colonnes : une colonne par emplacement"
+                                title="Columns: one column per location"
                                 t-on-click="() => this.setMode('lanes')">
-                            <i class="fa fa-columns me-1"/>Colonnes
+                            <i class="fa fa-columns me-1"/>Columns
                         </button>
                     </div>
                     <button type="button" class="btn btn-sm"
                             t-att-class="board.hideEmpty ? 'btn-primary' : 'btn-secondary'"
-                            t-att-title="board.hideEmpty ? 'Afficher les zones vides' : 'Masquer les zones vides'"
+                            t-att-title="hideEmptyTitle()"
                             t-on-click="toggleHideEmpty">
-                        <i class="fa fa-eye-slash me-1"/>Masquer vides
+                        <i class="fa fa-eye-slash me-1"/>Hide empty
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm o_skybox_dash_refresh"
-                            title="Actualiser maintenant"
+                            title="Refresh now"
                             t-att-disabled="board.refreshing"
                             t-on-click="() => props.onRefresh()">
                         <i class="fa fa-refresh" t-att-class="{ 'fa-spin': board.refreshing }"/>
@@ -152,7 +152,7 @@
                         <span class="o_skybox_kpi_icon"><i class="fa fa-cubes"/></span>
                         <div class="o_skybox_kpi_body">
                             <span class="o_skybox_kpi_value" t-esc="s.total"/>
-                            <span class="o_skybox_kpi_label">Colis en stock</span>
+                            <span class="o_skybox_kpi_label">Parcels in stock</span>
                         </div>
                     </div>
 
@@ -160,7 +160,7 @@
                         <span class="o_skybox_kpi_icon"><i class="fa fa-th-large"/></span>
                         <div class="o_skybox_kpi_body">
                             <span class="o_skybox_kpi_value"><t t-esc="s.occupied"/><small>/<t t-esc="s.zones"/></small></span>
-                            <span class="o_skybox_kpi_label">Zones occupees</span>
+                            <span class="o_skybox_kpi_label">Occupied zones</span>
                             <span class="o_skybox_kpi_gauge" t-att-title="s.occupancy + ' %'">
                                 <span t-attf-style="width: {{ s.occupancy }}%"/>
                             </span>
@@ -173,7 +173,7 @@
                                 o_skybox_kpi_active: board.age === tile.level,
                                 o_skybox_kpi_dim: board.age and board.age !== tile.level
                             }"
-                            t-att-title="board.age === tile.level ? 'Retirer le filtre' : 'Afficher uniquement : ' + tile.label"
+                            t-att-title="ageTileTitle(tile)"
                             t-on-click="() => this.toggleAge(tile.level)">
                         <span class="o_skybox_kpi_icon"><i t-attf-class="fa {{ tile.icon }}"/></span>
                         <div class="o_skybox_kpi_body">
@@ -184,13 +184,13 @@
 
                     <button type="button" t-if="s.oldest" class="o_skybox_kpi o_skybox_kpi_oldest bg-view"
                             t-att-class="{ o_skybox_kpi_active: isFocused(s.oldest.item.tracking) }"
-                            t-att-title="isFocused(s.oldest.item.tracking) ? 'Retirer le filtre' : 'Retrouver ce colis sur le tableau'"
+                            t-att-title="oldestTitle(s.oldest.item.tracking)"
                             t-on-click="() => this.focusParcel(s.oldest.item.tracking, s.oldest.zoneId)">
                     <span class="o_skybox_kpi_icon"><i class="fa fa-hourglass-end"/></span>
                     <div class="o_skybox_kpi_body">
                         <span class="o_skybox_kpi_value" t-esc="s.oldestAge"/>
                         <span class="o_skybox_kpi_label">
-                            Plus ancien : <strong t-esc="s.oldest.item.tracking"/> · <t t-esc="s.oldest.zone"/>
+                            Oldest: <strong t-esc="s.oldest.item.tracking"/> · <t t-esc="s.oldest.zone"/>
                         </span>
                     </div>
                 </button>

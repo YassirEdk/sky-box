@@ -11,18 +11,18 @@ class SkyboxStockAlertDismiss(models.Model):
     "Ne plus me rappeler". Ils n'apparaissent plus dans SA notification
     (les autres utilisateurs la recoivent toujours)."""
     _name = 'skybox.stock.alert.dismiss'
-    _description = "Rappel colis anciens ignore"
+    _description = "Ignored old parcel reminder"
 
     user_id = fields.Many2one(
-        'res.users', string="Utilisateur", required=True, ondelete='cascade',
+        'res.users', string="User", required=True, ondelete='cascade',
         default=lambda self: self.env.user, index=True)
     picking_id = fields.Many2one(
-        'stock.picking', string="Colis (reception)", required=True,
+        'stock.picking', string="Parcel (reception)", required=True,
         ondelete='cascade')
 
     _sql_constraints = [
         ('user_picking_uniq', 'unique(user_id, picking_id)',
-         "Ce colis est deja ignore pour cet utilisateur."),
+         "This parcel is already ignored for this user."),
     ]
 
     @api.model

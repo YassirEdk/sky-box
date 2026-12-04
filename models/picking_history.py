@@ -4,7 +4,7 @@ from odoo import fields, models
 
 class SkyboxPickingHistory(models.Model):
     _name = 'skybox.picking.history'
-    _description = "Historique de la reception"
+    _description = "Reception history"
     _order = 'date desc, id desc'
 
     picking_id = fields.Many2one(
@@ -29,7 +29,7 @@ class SkyboxPickingHistory(models.Model):
         string="Date", default=fields.Datetime.now,
     )
     location_id = fields.Many2one(
-        comodel_name='stock.location', string="Emplacement",
+        comodel_name='stock.location', string="Location",
     )
     bag_id = fields.Many2one(
         comodel_name='stock.quant.package', string="Bag",

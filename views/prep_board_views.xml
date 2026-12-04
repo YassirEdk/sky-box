@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_skybox_prep_board_kanban" model="ir.ui.view">
+        <field name="name">skybox.prep.board.kanban</field>
+        <field name="model">skybox.prep.board</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" class="o_kanban_small_column"
+                    quick_create="false" create="false" records_draggable="false"
+                    group_create="false" group_delete="false" group_edit="false"
+                    action="action_open" type="object">
+                <field name="kind"/>
+                <field name="state"/>
+                <field name="name"/>
+                <field name="order_name"/>
+                <field name="skybill"/>
+                <field name="express_tracking"/>
+                <field name="partner_id"/>
+                <field name="ship_to_city"/>
+                <field name="agent_id"/>
+                <field name="priority"/>
+                <field name="parcel_count"/>
+                <field name="picked_count"/>
+                <field name="weight"/>
+                <field name="fragile"/>
+                <field name="expedition_bag"/>
+                <field name="consolidated"/>
+                <field name="parcel_index"/>
+                <field name="order_parcel_count"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <t t-set="isBatch" t-value="record.kind.raw_value == 'batch'"/>
+                        <t t-set="color" t-value="isBatch ? 'info' : (record.state.raw_value == 'ready' ? 'warning' : 'primary')"/>
+                        <div t-attf-class="oe_kanban_card oe_kanban_global_click o_po_card o_po_card--#{color}">
+                            <div class="o_po_head">
+                                <div class="o_po_title">
+                                    <span class="o_po_name">
+                                        <t t-if="isBatch">
+                                            <i class="fa fa-layer-group me-1" title="Batch"/><field name="name"/>
+                                        </t>
+                                        <t t-elif="record.express_tracking.raw_value">
+                                            <i class="fa fa-truck me-1" title="Express tracking"/><field name="express_tracking"/>
+                                        </t>
+                                        <t t-else="">
+                                            <i class="fa fa-cube me-1" title="Parcels"/><field name="name"/>
+                                        </t>
+                                    </span>
+                                    <span t-if="!isBatch and record.skybill.raw_value" class="o_po_sub">
+                                        <i class="fa fa-hashtag" title="Skybill"/> <field name="skybill"/>
+                                    </span>
+                                </div>
+                                <span t-if="record.priority.raw_value" class="o_po_prio"><field name="priority"/></span>
+                            </div>
+                            <t t-if="isBatch">
+                                <div class="small text-muted mt-1">
+                                    <span><t t-esc="record.picked_count.raw_value"/>/<t t-esc="record.parcel_count.raw_value"/> parcels picked</span>
+                                    <span t-if="record.weight.raw_value"> · <field name="weight"/> kg</span>
+                                </div>
+                                <div t-if="record.order_name.raw_value" class="small mt-1 text-truncate">
+                                    <i class="fa fa-file-text-o me-1" title="Orders"/><field name="order_name"/>
+                                </div>
+                                <div t-if="record.agent_id.raw_value" class="small mt-1">
+                                    <i class="fa fa-user me-1" title="Picker"/><field name="agent_id"/>
+                                </div>
+                            </t>
+                            <t t-else="">
+                                <div class="small mt-1">
+                                    <i class="fa fa-cube me-1" title="Parcels"/><field name="name"/>
+                                    <span class="text-muted"> · <i class="fa fa-file-text-o me-1" title="Order"/><field name="order_name"/></span>
+                                </div>
+                                <div class="small text-muted mt-1">
+                                    <span t-if="record.partner_id.raw_value"><field name="partner_id"/></span>
+                                    <span t-if="record.ship_to_city.raw_value"> · <field name="ship_to_city"/></span>
+                                    <span t-if="record.weight.raw_value"> · <field name="weight"/> kg</span>
+                                </div>
+                                <div class="mt-1">
+                                    <span t-if="record.consolidated.raw_value" class="badge rounded-pill text-bg-info me-1">
+                                        <i class="fa fa-object-group me-1" title="Consolidated"/>Consolidated
+                                        <t t-esc="record.parcel_index.raw_value"/>/<t t-esc="record.order_parcel_count.raw_value"/>
+                                    </span>
+                                    <span t-if="record.fragile.raw_value" class="o_po_tag o_po_tag--warning me-1">
+                                        <i class="fa fa-glass" title="Fragile"/> Fragile
+                                    </span>
+                                    <span t-if="record.expedition_bag.raw_value" class="badge rounded-pill text-bg-secondary">
+                                        <i class="fa fa-archive me-1" title="Carton code"/><field name="expedition_bag"/>
+                                    </span>
+                                </div>
+                            </t>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_skybox_prep_board_list" model="ir.ui.view">
+        <field name="name">skybox.prep.board.list</field>
+        <field name="model">skybox.prep.board</field>
+        <field name="arch" type="xml">
+            <list string="Preparation orders" create="0" edit="0" delete="0"
+                  action="action_open" type="object">
+                <field name="kind"/>
+                <field name="state" widget="badge"/>
+                <field name="name"/>
+                <field name="order_name"/>
+                <field name="skybill"/>
+                <field name="express_tracking"/>
+                <field name="partner_id"/>
+                <field name="parcel_count"/>
+                <field name="weight"/>
+                <field name="expedition_bag" optional="hide"/>
+                <field name="date"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_skybox_prep_board_search" model="ir.ui.view">
+        <field name="name">skybox.prep.board.search</field>
+        <field name="model">skybox.prep.board</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" string="Batch / parcels"/>
+                <field name="order_name" string="Order"/>
+                <field name="skybill"/>
+                <field name="express_tracking"/>
+                <field name="partner_id"/>
+                <filter name="batches" string="Batches" domain="[('kind', '=', 'batch')]"/>
+                <filter name="parcels" string="Packed parcels" domain="[('kind', '=', 'parcel')]"/>
+                <filter name="consolidated" string="Consolidated" domain="[('consolidated', '=', True)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_skybox_prep_board" model="ir.actions.act_window">
+        <field name="name">Preparation orders</field>
+        <field name="res_model">skybox.prep.board</field>
+        <field name="view_mode">kanban,list</field>
+        <field name="search_view_id" ref="view_skybox_prep_board_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No batch or packed parcel in progress</p>
+            <p>Batches appear from New to Picked; each packed parcel (Express label printed) moves to Packed, then Ready to ship.</p>
+        </field>
+    </record>
+
+</odoo>

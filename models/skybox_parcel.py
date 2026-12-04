@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from .skybox_event import parse_skybox_datetime, to_float, to_int
@@ -8,32 +8,31 @@ from .skybox_event import parse_skybox_datetime, to_float, to_int
 class SkyboxParcel(models.Model):
     """Colis traite par Skybox (PARCEL_PROCESSED / PARCEL_UPDATED)."""
     _name = 'skybox.parcel'
-    _description = "Colis Skybox"
+    _description = "Skybox parcel"
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'write_date desc, id desc'
     _rec_name = 'tracking_number'
 
     tracking_number = fields.Char(
-        string="Numero de tracking", required=True, index=True, tracking=True)
+        string="Tracking number", required=True, index=True, tracking=True)
     revision = fields.Integer(string="Revision", readonly=True, tracking=True)
-    last_event_id = fields.Char(string="Dernier eventId", readonly=True)
-    last_event_type = fields.Char(string="Dernier evenement", readonly=True)
+    last_event_id = fields.Char(string="Last eventId", readonly=True)
+    last_event_type = fields.Char(string="Last event", readonly=True)
     storage_location_id = fields.Many2one(
-        comodel_name='stock.location', string="Emplacement de stockage",
+        comodel_name='stock.location', string="Storage location",
         compute='_compute_storage_location', inverse='_inverse_storage_location',
         store=True, readonly=False, tracking=True,
         domain=[('usage', '=', 'internal')],
-        help="Bin ou le colis est stocke. Le choisir ici stocke la reception "
-             "(statut Stored), comme le scan 'Store' de l'app mobile.")
+        help="Bin where the parcel is stored. Choosing it here stores the reception (Stored status), like the 'Store' scan of the mobile app.")
     last_event_at = fields.Datetime(
-        string="Derniere mise a jour", readonly=True,
-        help="Date et heure de la derniere mise a jour envoyee par Skybox.")
+        string="Last update", readonly=True,
+        help="Date and time of the last update sent by Skybox.")
     event_ids = fields.One2many(
         comodel_name='skybox.event', inverse_name='parcel_id',
-        string="Evenements",
+        string="Events",
     )
     history_count = fields.Integer(
-        string="Historique", compute='_compute_history_count')
+        string="History", compute='_compute_history_count')
 
     def _compute_history_count(self):
         for parcel in self:
@@ -74,7 +73,7 @@ class SkyboxParcel(models.Model):
             ('tracking_number', '=ilike', tn),
         ])
         History = self.env['skybox.picking.history'].sudo()
-        actions = dict(History._fields['action'].selection)
+        actions = dict(History._fields['action']._description_selection(self.env))
         for h in History.search([('picking_id', 'in', pickings.ids)]):
             # Lignes automatiques des evenements Skybox (deja "Colis traite").
             if (h.note or '').startswith('Skybox '):
@@ -115,15 +114,12 @@ class SkyboxParcel(models.Model):
         }
 
     skybox_past = fields.Boolean(
-        string="Termine (Past orders)", index=True, copy=False, readonly=True,
-        help="Expedie : l'ordre de preparation est termine, visible "
-             "uniquement dans Past orders.")
+        string="Done (Past orders)", index=True, copy=False, readonly=True,
+        help="Shipped: the preparation order is finished, visible only in Past orders.")
     in_preparation = fields.Boolean(
-        string="Dans un ordre de preparation", compute='_compute_in_preparation',
+        string="In a preparation order", compute='_compute_in_preparation',
         search='_search_in_preparation',
-        help="Colis dans un ordre de preparation en cours (Nouveau a Pret a "
-             "expedier) : il est suivi dans Preparation orders, plus dans "
-             "Colis traites.")
+        help="Parcel in a preparation order in progress (New to Ready to ship): it is followed in Preparation orders, no longer in Processed parcels.")
 
     def _preparation_parcel_ids(self):
         """Colis dans un ordre de preparation en cours."""
@@ -147,90 +143,90 @@ class SkyboxParcel(models.Model):
         positive = (operator == '=') == bool(value)
         return [('id', 'in' if positive else 'not in', ids)]
 
-    warehouse_code = fields.Char(string="Code entrepot")
+    warehouse_code = fields.Char(string="Warehouse code")
     warehouse_id = fields.Many2one(
-        comodel_name='stock.warehouse', string="Entrepot")
-    result = fields.Char(string="Resultat", tracking=True)
-    expected_in_bag = fields.Boolean(string="Attendu dans le bag")
+        comodel_name='stock.warehouse', string="Warehouse")
+    result = fields.Char(string="Result", tracking=True)
+    expected_in_bag = fields.Boolean(string="Expected in the bag")
     identification = fields.Char(string="Identification")
-    shipment_status = fields.Char(string="Statut expedition", tracking=True)
+    shipment_status = fields.Char(string="Shipment status", tracking=True)
 
     # --- Reception ---
     batch_id = fields.Char(string="Batch")
-    source_bag_code = fields.Char(string="Bag source")
+    source_bag_code = fields.Char(string="Source bag")
     source_bag_id = fields.Many2one(
-        comodel_name='stock.quant.package', string="Bag source (Odoo)")
-    partner_received_at = fields.Datetime(string="Recu par le partenaire le")
-    reception_outcome = fields.Char(string="Resultat reception")
-    suite_number_at_reception = fields.Char(string="Suite envoyee a la reception")
+        comodel_name='stock.quant.package', string="Source bag (Odoo)")
+    partner_received_at = fields.Datetime(string="Received by the partner on")
+    reception_outcome = fields.Char(string="Reception result")
+    suite_number_at_reception = fields.Char(string="Suite sent at reception")
 
     # --- Traitement ---
     session_id = fields.Char(string="Session")
-    processed_at = fields.Datetime(string="Traite le")
-    processed_by = fields.Char(string="Traite par")
-    package_condition = fields.Char(string="Etat du colis")
-    processing_notes = fields.Text(string="Notes de traitement")
+    processed_at = fields.Datetime(string="Processed on")
+    processed_by = fields.Char(string="Processed by")
+    package_condition = fields.Char(string="Parcel condition")
+    processing_notes = fields.Text(string="Processing notes")
 
     # --- Proprietaire ---
-    ownership_confirmed = fields.Boolean(string="Proprietaire confirme")
+    ownership_confirmed = fields.Boolean(string="Owner confirmed")
     ownership_source = fields.Char(string="Source")
-    suite_number = fields.Char(string="Suite du client", tracking=True)
+    suite_number = fields.Char(string="Customer suite", tracking=True)
     partner_id = fields.Many2one(
-        comodel_name='res.partner', string="Client", tracking=True)
+        comodel_name='res.partner', string="Customer", tracking=True)
 
     # --- Mesures ---
-    actual_weight = fields.Float(string="Poids reel (kg)", digits=(12, 3))
-    length_cm = fields.Float(string="Longueur (cm)")
-    width_cm = fields.Float(string="Largeur (cm)")
-    height_cm = fields.Float(string="Hauteur (cm)")
-    volumetric_weight = fields.Float(string="Poids volumetrique (kg)", digits=(12, 3))
-    chargeable_weight = fields.Float(string="Poids taxable (kg)", digits=(12, 3))
-    volumetric_divisor = fields.Integer(string="Diviseur volumetrique (cm3/kg)")
+    actual_weight = fields.Float(string="Actual weight (kg)", digits=(12, 3))
+    length_cm = fields.Float(string="Length (cm)")
+    width_cm = fields.Float(string="Width (cm)")
+    height_cm = fields.Float(string="Height (cm)")
+    volumetric_weight = fields.Float(string="Volumetric weight (kg)", digits=(12, 3))
+    chargeable_weight = fields.Float(string="Chargeable weight (kg)", digits=(12, 3))
+    volumetric_divisor = fields.Integer(string="Volumetric divisor (cm3/kg)")
 
     # --- Contenu ---
-    items_source = fields.Char(string="Source des articles")
+    items_source = fields.Char(string="Items source")
     line_ids = fields.One2many(
         comodel_name='skybox.parcel.line', inverse_name='parcel_id',
-        string="Articles",
+        string="Items",
     )
 
     # --- Prealerte ---
     prealerte_id = fields.Many2one(
-        comodel_name='skybox.prealerte', string="Prealerte",
+        comodel_name='skybox.prealerte', string="Pre-alert",
         ondelete='set null')
     prealert_ref = fields.Char(string="preAlertId")
-    prealert_status = fields.Char(string="Statut prealerte")
+    prealert_status = fields.Char(string="Pre-alert status")
     courier_id = fields.Many2one(
-        comodel_name='skybox.courier', string="Transporteur")
-    declared_value = fields.Float(string="Valeur declaree")
+        comodel_name='skybox.courier', string="Carrier")
+    declared_value = fields.Float(string="Declared value")
     declared_currency_id = fields.Many2one(
-        comodel_name='res.currency', string="Devise declaree")
+        comodel_name='res.currency', string="Declared currency")
 
     # --- Skybill ---
     skybill_number = fields.Char(string="Skybill", index=True, tracking=True)
-    skybill_status = fields.Char(string="Statut Skybill", tracking=True)
-    skybill_date = fields.Datetime(string="Skybill cree le")
+    skybill_status = fields.Char(string="Skybill status", tracking=True)
+    skybill_date = fields.Datetime(string="Skybill created on")
     skybill_currency_id = fields.Many2one(
-        comodel_name='res.currency', string="Devise Skybill")
+        comodel_name='res.currency', string="Skybill currency")
     skybill_total = fields.Monetary(
-        string="Montant Skybill", currency_field='skybill_currency_id')
+        string="Skybill amount", currency_field='skybill_currency_id')
 
     # --- Decision d'un agent Skybox ---
     decision_kind = fields.Char(
         string="Decision", tracking=True,
-        help="SET_ASIDE, MISSING, UNEXPECTED_SET_ASIDE ou UNEXPECTED_KEPT")
-    decision_note = fields.Char(string="Raison de la decision")
-    decided_by = fields.Char(string="Decide par")
-    decided_at = fields.Datetime(string="Decide le")
+        help="SET_ASIDE, MISSING, UNEXPECTED_SET_ASIDE or UNEXPECTED_KEPT")
+    decision_note = fields.Char(string="Decision reason")
+    decided_by = fields.Char(string="Decided by")
+    decided_at = fields.Datetime(string="Decided on")
 
     # --- Bag de destination ---
-    destination_bag_code = fields.Char(string="Bag de destination")
+    destination_bag_code = fields.Char(string="Destination bag")
     destination_bag_id = fields.Many2one(
-        comodel_name='stock.quant.package', string="Bag de destination (Odoo)")
+        comodel_name='stock.quant.package', string="Destination bag (Odoo)")
 
     # --- Reception Odoo liee ---
     picking_id = fields.Many2one(
-        comodel_name='stock.picking', string="Reception Odoo",
+        comodel_name='stock.picking', string="Odoo reception",
         ondelete='set null')
 
     @api.depends('picking_id.location_dest_id', 'picking_id.skybox_status')
@@ -250,10 +246,9 @@ class SkyboxParcel(models.Model):
             ], limit=1)
             if not picking:
                 raise UserError(
-                    "Le colis %s n'a pas de reception Odoo : recevez-le d'abord "
-                    "(app mobile) avant de le stocker." % parcel.tracking_number)
+                    _("Parcel %s has no Odoo reception: receive it first (mobile app) before storing it.") % parcel.tracking_number)
             if picking.skybox_status == 'canceled':
-                raise UserError("La reception %s est annulee." % picking.name)
+                raise UserError(_("Reception %s is cancelled.") % picking.name)
             location = parcel.storage_location_id
             if picking.skybox_status == 'stored' and picking.location_dest_id == location:
                 continue
@@ -354,7 +349,7 @@ class SkyboxParcel(models.Model):
 
     _sql_constraints = [
         ('tracking_number_uniq', 'unique(tracking_number)',
-         "Ce numero de tracking existe deja."),
+         "This tracking number already exists."),
     ]
 
     # ------------------------------------------------------------------
@@ -598,25 +593,25 @@ class SkyboxParcel(models.Model):
 
 class SkyboxParcelLine(models.Model):
     _name = 'skybox.parcel.line'
-    _description = "Article du colis Skybox"
+    _description = "Skybox parcel item"
     _order = 'parcel_id, line_no, id'
 
     parcel_id = fields.Many2one(
-        comodel_name='skybox.parcel', string="Colis",
+        comodel_name='skybox.parcel', string="Parcels",
         required=True, ondelete='cascade', index=True,
     )
-    line_no = fields.Integer(string="N°")
+    line_no = fields.Integer(string="No.")
     description = fields.Char(string="Description", required=True)
-    quantity = fields.Float(string="Quantite", default=1.0)
-    currency_id = fields.Many2one(comodel_name='res.currency', string="Devise")
+    quantity = fields.Float(string="Quantity", default=1.0)
+    currency_id = fields.Many2one(comodel_name='res.currency', string="Currency")
     unit_value = fields.Monetary(
-        string="Valeur unitaire", currency_field='currency_id')
+        string="Unit value", currency_field='currency_id')
     subtotal = fields.Monetary(
-        string="Sous-total", currency_field='currency_id',
+        string="Subtotal", currency_field='currency_id',
         compute='_compute_subtotal', store=True,
     )
-    hs_code = fields.Char(string="Code HS")
-    category = fields.Char(string="Categorie")
+    hs_code = fields.Char(string="HS code")
+    category = fields.Char(string="Category")
     fragile = fields.Boolean(string="Fragile")
     notes = fields.Char(string="Notes")
 

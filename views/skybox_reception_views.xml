@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_skybox_reception_list" model="ir.ui.view">
+        <field name="name">skybox.reception.list</field>
+        <field name="model">skybox.reception</field>
+        <field name="arch" type="xml">
+            <list string="Receptions">
+                <field name="name"/>
+                <field name="bag_id"/>
+                <field name="user_id"/>
+                <field name="open_date"/>
+                <field name="close_date"/>
+                <field name="parcel_count" sum="Total"/>
+                <field name="state" widget="badge"
+                       decoration-warning="state == 'open'"
+                       decoration-success="state == 'closed'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_skybox_reception_form" model="ir.ui.view">
+        <field name="name">skybox.reception.form</field>
+        <field name="model">skybox.reception</field>
+        <field name="arch" type="xml">
+            <form string="Reception" create="0">
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_pickings" type="object"
+                                class="oe_stat_button" icon="fa-cubes">
+                            <field string="Parcels" name="parcel_count" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="bag_id"/>
+                            <field name="user_id"/>
+                        </group>
+                        <group>
+                            <field name="open_date"/>
+                            <field name="close_date"/>
+                        </group>
+                    </group>
+                    <field name="picking_ids">
+                        <list>
+                            <field name="name"/>
+                            <field name="tracking_number"/>
+                            <field name="client_id"/>
+                            <field name="suite_number"/>
+                            <field name="courier_id"/>
+                            <field name="bag"/>
+                            <field name="prealerte_status" widget="badge"/>
+                            <field name="skybox_status" widget="badge"/>
+                            <field name="create_date" string="Received on"/>
+                        </list>
+                    </field>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_skybox_reception_search" model="ir.ui.view">
+        <field name="name">skybox.reception.search</field>
+        <field name="model">skybox.reception</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="bag_id"/>
+                <field name="user_id"/>
+                <field name="picking_ids" string="Tracking"
+                       filter_domain="[('picking_ids.tracking_number', 'ilike', self)]"/>
+                <filter name="open" string="Open" domain="[('state', '=', 'open')]"/>
+                <filter name="closed" string="Closed" domain="[('state', '=', 'closed')]"/>
+                <group expand="0" string="Group by">
+                    <filter name="group_bag" string="Bag" context="{'group_by': 'bag_id'}"/>
+                    <filter name="group_user" string="Agent" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'open_date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_skybox_reception" model="ir.actions.act_window">
+        <field name="name">Receptions</field>
+        <field name="res_model">skybox.reception</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Pas de menu propre : les receptions s'affichent dans Receipts
+         (regroupement par reference). -->
+</odoo>

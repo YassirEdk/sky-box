@@ -5,7 +5,7 @@
         <field name="name">skybox.event.list</field>
         <field name="model">skybox.event</field>
         <field name="arch" type="xml">
-            <list string="Evenements Skybox" create="0" edit="0"
+            <list string="Skybox events" create="0" edit="0"
                   decoration-danger="state in ('rejected', 'error')"
                   decoration-muted="state == 'received'">
                 <field name="received_at"/>
@@ -36,9 +36,9 @@
         <field name="name">skybox.event.form</field>
         <field name="model">skybox.event</field>
         <field name="arch" type="xml">
-            <form string="Evenement Skybox" create="0" edit="0">
+            <form string="Skybox event" create="0" edit="0">
                 <header>
-                    <button name="action_reprocess" string="Retraiter"
+                    <button name="action_reprocess" string="Reprocess"
                             type="object" class="btn-primary"
                             invisible="state == 'accepted' and ack_status != 'DUPLICATE'"/>
                     <field name="state" widget="statusbar"
@@ -50,7 +50,7 @@
                         <field name="event_id"/>
                     </div>
                     <group>
-                        <group string="Enveloppe">
+                        <group string="Envelope">
                             <field name="contract_version"/>
                             <field name="partner_code"/>
                             <field name="occurred_at"/>
@@ -59,7 +59,7 @@
                             <field name="attempt"/>
                             <field name="api_key_id"/>
                         </group>
-                        <group string="Resultat">
+                        <group string="Result">
                             <field name="received_at"/>
                             <field name="processed_at"/>
                             <field name="ack_status"/>
@@ -70,7 +70,7 @@
                             <field name="last_duplicate_at"
                                    invisible="not duplicate_count"/>
                         </group>
-                        <group string="Objet">
+                        <group string="Subject">
                             <field name="tracking_number" invisible="not tracking_number"/>
                             <field name="revision" invisible="not revision"/>
                             <field name="warehouse_code" invisible="not warehouse_code"/>
@@ -82,10 +82,10 @@
                         </group>
                     </group>
                     <notebook>
-                        <page string="JSON recu" name="payload">
+                        <page string="JSON received" name="payload">
                             <field name="payload" class="font-monospace"/>
                         </page>
-                        <page string="Detail par colis" name="ack_parcels"
+                        <page string="Detail per parcel" name="ack_parcels"
                               invisible="not ack_parcels">
                             <field name="ack_parcels" class="font-monospace"/>
                         </page>
@@ -104,42 +104,42 @@
                 <field name="tracking_number"/>
                 <field name="event_type"/>
                 <field name="partner_reference"/>
-                <filter name="accepted" string="Acceptes" domain="[('state', '=', 'accepted')]"/>
-                <filter name="failed" string="Rejetes / Erreurs"
+                <filter name="accepted" string="Accepted" domain="[('state', '=', 'accepted')]"/>
+                <filter name="failed" string="Rejected / Errors"
                         domain="[('state', 'in', ('rejected', 'error'))]"/>
-                <filter name="partial" string="Partiels"
+                <filter name="partial" string="Partial"
                         domain="[('ack_status', '=', 'PARTIAL')]"/>
-                <filter name="duplicates" string="DUPLICATE renvoye"
+                <filter name="duplicates" string="DUPLICATE returned"
                         domain="[('ack_status', '=', 'DUPLICATE')]"/>
-                <filter name="with_duplicates" string="Avec doublons"
+                <filter name="with_duplicates" string="With duplicates"
                         domain="[('duplicate_count', '>', 0)]"/>
                 <separator/>
-                <filter name="received_today" string="Aujourd'hui"
+                <filter name="received_today" string="Today"
                         domain="[('received_at', '>=', context_today().strftime('%Y-%m-%d'))]"/>
-                <group expand="0" string="Regrouper par">
+                <group expand="0" string="Group by">
                     <filter name="group_type" string="Type" context="{'group_by': 'event_type'}"/>
-                    <filter name="group_state" string="Resultat" context="{'group_by': 'state'}"/>
-                    <filter name="group_day" string="Jour" context="{'group_by': 'received_at:day'}"/>
+                    <filter name="group_state" string="Result" context="{'group_by': 'state'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'received_at:day'}"/>
                 </group>
             </search>
         </field>
     </record>
 
     <record id="action_skybox_event" model="ir.actions.act_window">
-        <field name="name">Evenements Skybox</field>
+        <field name="name">Skybox events</field>
         <field name="res_model">skybox.event</field>
         <field name="view_mode">list,form</field>
         <field name="search_view_id" ref="view_skybox_event_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Aucun evenement Skybox recu
+                No Skybox event received
             </p>
-            <p>Skybox envoie ses evenements sur POST /skybox/events.</p>
+            <p>Skybox sends its events to POST /skybox/events.</p>
         </field>
     </record>
 
     <menuitem id="menu_skybox_event"
-              name="Evenements Skybox"
+              name="Skybox events"
               parent="menu_skybox_configuration"
               action="action_skybox_event"
               sequence="15"/>

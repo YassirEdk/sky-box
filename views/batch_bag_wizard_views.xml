@@ -5,17 +5,17 @@
         <field name="name">skybox.batch.bag.wizard.form</field>
         <field name="model">skybox.batch.bag.wizard</field>
         <field name="arch" type="xml">
-            <form string="Mettre les colis dans un bag">
+            <form string="Put the parcels in a bag">
                 <group>
                     <field name="order_id"/>
                     <field name="line_count"/>
                     <field name="bag_id" options="{'no_create': True, 'no_quick_create': True}"
-                           placeholder="ex. PICKING-01"/>
+                           placeholder="e.g. PICKING-01"/>
                 </group>
                 <footer>
-                    <button name="action_confirm" type="object" string="Valider"
+                    <button name="action_confirm" type="object" string="Validate"
                             class="btn-primary"/>
-                    <button string="Annuler" special="cancel" class="btn-secondary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
                 </footer>
             </form>
         </field>

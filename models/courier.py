@@ -4,9 +4,9 @@ from odoo import fields, models
 
 class SkyboxCourier(models.Model):
     _name = 'skybox.courier'
-    _description = "Transporteur"
+    _description = "Carrier"
     _order = 'name'
 
-    name = fields.Char(string="Nom", required=True)
+    name = fields.Char(string="Name", required=True)
     code = fields.Char(string="Code")
-    active = fields.Boolean(string="Actif", default=True)
+    active = fields.Boolean(string="Active", default=True)

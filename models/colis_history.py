@@ -16,22 +16,22 @@ KIND_ICONS = {
 class SkyboxColisHistory(models.TransientModel):
     """Pop-up : historique d'un colis (de la prealerte a l'expedition)."""
     _name = 'skybox.colis.history'
-    _description = "Historique colis"
+    _description = "Parcel history"
 
     order_id = fields.Many2one(
-        comodel_name='skybox.preparation.order', string="Ordre", ondelete='cascade')
-    tracking_number = fields.Char(string="Colis")
+        comodel_name='skybox.preparation.order', string="Order", ondelete='cascade')
+    tracking_number = fields.Char(string="Parcels")
     parcel_id = fields.Many2one(
-        comodel_name='skybox.parcel', string="Colis traite", ondelete='cascade')
-    partner_id = fields.Many2one(related='order_id.partner_id', string="Client")
+        comodel_name='skybox.parcel', string="Processed parcel", ondelete='cascade')
+    partner_id = fields.Many2one(related='order_id.partner_id', string="Customer")
     parcel_partner_id = fields.Many2one(
-        related='parcel_id.partner_id', string="Client du colis")
-    carrier = fields.Char(related='order_id.carrier', string="Transporteur")
+        related='parcel_id.partner_id', string="Parcel customer")
+    carrier = fields.Char(related='order_id.carrier', string="Carrier")
     carrier_tracking_number = fields.Char(
-        related='order_id.carrier_tracking_number', string="Suivi transporteur")
-    step_count = fields.Integer(string="Etapes", compute='_compute_history')
+        related='order_id.carrier_tracking_number', string="Carrier tracking")
+    step_count = fields.Integer(string="Steps", compute='_compute_history')
     history_html = fields.Html(
-        string="Historique", compute='_compute_history', sanitize=False)
+        string="History", compute='_compute_history', sanitize=False)
 
     @api.depends('order_id', 'parcel_id', 'tracking_number')
     def _compute_history(self):

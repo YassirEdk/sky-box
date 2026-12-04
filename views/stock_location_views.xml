@@ -9,13 +9,13 @@
             <xpath expr="//sheet" position="before">
                 <header>
                     <button name="%(stock.action_report_location_barcode)d"
-                            string="Imprimer code-barres" type="action"
+                            string="Print barcode" type="action"
                             class="btn-primary" icon="fa-barcode"
                             invisible="not barcode"/>
                 </header>
             </xpath>
             <xpath expr="//field[@name='usage']" position="before">
-                <field name="barcode" placeholder="Auto : nom de l'emplacement"/>
+                <field name="barcode" placeholder="Auto: location name"/>
                 <field name="skybox_show_in_stock" invisible="usage != 'internal'"/>
             </xpath>
         </field>
@@ -62,7 +62,7 @@
         <field name="priority">90</field>
         <field name="arch" type="xml">
             <search>
-                <field name="complete_name" string="Emplacement"/>
+                <field name="complete_name" string="Location"/>
                 <field name="warehouse_id"/>
             </search>
         </field>
@@ -77,9 +77,8 @@
         <field name="domain">[('usage', '=', 'internal'), ('skybox_show_in_stock', '=', True)]</field>
         <field name="context">{'create': False, 'skybox_stock_sort': True}</field>
         <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">Aucun emplacement selectionne</p>
-            <p>Cochez "Afficher dans Stock" sur les emplacements (Inventaire &gt;
-               Configuration &gt; Emplacements) pour les voir ici.</p>
+            <p class="o_view_nocontent_smiling_face">No location selected</p>
+            <p>Tick "Show in Stock" on the locations (Inventory &gt; Configuration &gt; Locations) to see them here.</p>
         </field>
     </record>
 

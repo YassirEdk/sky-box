@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
+    <!-- Mise a jour : anciennes vues heritees (carton = bag), recreees
+         autrement par shiplik_views.xml. A supprimer AVANT de mettre a
+         jour les vues parentes, sinon elles referencent des champs retires
+         (shiplik_closed, expedition_bag_id...). Sans effet si absentes. -->
+    <delete model="ir.ui.view" id="view_skybox_bag_form_shiplik"/>
+    <delete model="ir.ui.view" id="view_skybox_preparation_order_form_shiplik"/>
+
     <!-- Kanban Bags : icone + nom + nombre de commandes dans le bag -->
     <record id="view_skybox_bag_kanban" model="ir.ui.view">
         <field name="name">skybox.bag.kanban</field>
@@ -22,26 +29,26 @@
                             <div class="o_skybox_bag_info">
                                 <span class="o_skybox_ref"><field name="name"/></span>
                                 <small t-if="full" class="text-info">
-                                    <i class="fa fa-circle me-1" title="En cours"/>En cours
+                                    <i class="fa fa-circle me-1" title="In progress"/>In progress
                                 </small>
                                 <small t-else="" class="text-muted">
-                                    <i class="fa fa-circle-o me-1" title="Vide"/>Vide
+                                    <i class="fa fa-circle-o me-1" title="Empty"/>Empty
                                 </small>
                                 <small t-if="record.skybox_open_state.raw_value == 'open'" class="text-success">
-                                    <i class="fa fa-unlock me-1" title="Ouvert"/>Ouvert (reception)
+                                    <i class="fa fa-unlock me-1" title="Open"/>Open (reception)
                                 </small>
                                 <small t-elif="record.skybox_open_state.raw_value == 'processing'" class="text-warning">
-                                    <i class="fa fa-cogs me-1" title="Traitement"/>Ouvert (traitement)
+                                    <i class="fa fa-cogs me-1" title="Processing"/>Open (processing)
                                 </small>
                                 <small t-else="" class="text-muted">
-                                    <i class="fa fa-lock me-1" title="Ferme"/>Ferme
+                                    <i class="fa fa-lock me-1" title="Closed"/>Closed
                                 </small>
                             </div>
                             <div class="o_skybox_bag_count">
                                 <span t-attf-class="o_skybox_bag_num #{full ? 'text-info' : 'text-muted'}">
                                     <field name="skybox_article_count"/>
                                 </span>
-                                <small class="text-muted">article(s)</small>
+                                <small class="text-muted">item(s)</small>
                             </div>
                         </div>
                     </t>
@@ -59,7 +66,7 @@
             <list string="Bags">
                 <field name="name"/>
                 <field name="skybox_bag_type_id" optional="show"/>
-                <field name="skybox_article_count" string="Articles"/>
+                <field name="skybox_article_count" string="Items"/>
                 <field name="skybox_open_state" widget="badge"
                        decoration-success="skybox_open_state == 'open'"
                        decoration-warning="skybox_open_state == 'processing'"
@@ -80,9 +87,9 @@
         <field name="arch" type="xml">
             <form string="Bag">
                 <header>
-                    <button name="action_skybox_open" type="object" string="Ouvrir"
+                    <button name="action_skybox_open" type="object" string="Open bag"
                             class="btn-primary" invisible="skybox_open_state != 'closed'"/>
-                    <button name="action_skybox_close" type="object" string="Fermer"
+                    <button name="action_skybox_close" type="object" string="Close"
                             class="btn-primary" invisible="skybox_open_state == 'closed'"/>
                     <field name="skybox_open_state" widget="statusbar"
                            statusbar_visible="closed,open,processing"/>
@@ -90,12 +97,12 @@
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <div class="oe_stat_button" style="cursor: default;">
-                            <i class="fa fa-fw fa-shopping-bag o_button_icon" title="Articles"/>
+                            <i class="fa fa-fw fa-shopping-bag o_button_icon" title="Items"/>
                             <div class="o_stat_info">
                                 <span class="o_stat_value">
                                     <field name="skybox_article_count"/>
                                 </span>
-                                <span class="o_stat_text">Articles</span>
+                                <span class="o_stat_text">Items</span>
                             </div>
                         </div>
                     </div>
@@ -122,15 +129,15 @@
                         </group>
                     </group>
                     <notebook>
-                        <page string="Commandes dans le bag" name="orders">
+                        <page string="Orders in the bag" name="orders">
                             <field name="skybox_order_ids" readonly="1" nolabel="1">
-                                <list string="Commandes" create="0" delete="0">
+                                <list string="Orders" create="0" delete="0">
                                     <field name="name" string="Reference"/>
                                     <field name="tracking_number"/>
                                     <field name="client_id"/>
                                     <field name="client_ref" optional="show"/>
                                     <field name="courier_id" optional="hide"/>
-                                    <field name="create_date" string="Recu le" optional="show"/>
+                                    <field name="create_date" string="Received on" optional="show"/>
                                     <field name="create_uid" string="Agent" optional="show"/>
                                     <field name="prealerte_status" widget="badge"
                                            decoration-warning="prealerte_status == 'ready_to_match'"
@@ -139,12 +146,12 @@
                                 </list>
                             </field>
                         </page>
-                        <page string="Colis du picking" name="picking_lines"
+                        <page string="Picking parcels" name="picking_lines"
                               invisible="not skybox_picking_line_ids">
                             <field name="skybox_picking_line_ids" readonly="1" nolabel="1">
-                                <list string="Colis du picking" create="0" delete="0">
+                                <list string="Picking parcels" create="0" delete="0">
                                     <field name="tracking_number"/>
-                                    <field name="order_id" string="Ordre"/>
+                                    <field name="order_id" string="Order"/>
                                     <field name="order_partner_id" optional="show"/>
                                     <field name="pick_state"/>
                                     <field name="order_state" widget="badge" optional="show"/>
@@ -152,9 +159,9 @@
                                 </list>
                             </field>
                         </page>
-                        <page string="Suivi Skybox" name="skybox_progress">
+                        <page string="Skybox tracking" name="skybox_progress">
                             <group>
-                                <group string="Traitement">
+                                <group string="Processing">
                                     <field name="skybox_bag_status"/>
                                     <field name="skybox_session_id"/>
                                     <field name="skybox_warehouse_code"/>
@@ -165,7 +172,7 @@
                                     <field name="skybox_detail_level"/>
                                     <field name="skybox_last_event_id"/>
                                 </group>
-                                <group string="Compteurs">
+                                <group string="Counters">
                                     <field name="skybox_expected"/>
                                     <field name="skybox_processed"/>
                                     <field name="skybox_set_aside"/>
@@ -176,11 +183,11 @@
                                     <field name="skybox_remaining"/>
                                 </group>
                             </group>
-                            <group string="Trackings restants"
+                            <group string="Remaining trackings"
                                    invisible="not skybox_remaining_tracking_numbers">
                                 <field name="skybox_remaining_tracking_numbers" nolabel="1" colspan="2"/>
                             </group>
-                            <group string="Colis (JSON Skybox)"
+                            <group string="Parcel (Skybox JSON)"
                                    invisible="not skybox_parcels_json or skybox_parcels_json == '[]'">
                                 <field name="skybox_parcels_json" nolabel="1" colspan="2"
                                        class="font-monospace"/>
@@ -203,21 +210,21 @@
                 <field name="skybox_bag_type_id"/>
                 <field name="skybox_order_ids" string="Tracking"
                        filter_domain="[('skybox_order_ids.tracking_number', 'ilike', self)]"/>
-                <filter name="with_orders" string="Avec commandes"
+                <filter name="with_orders" string="With orders"
                         domain="[('skybox_order_ids', '!=', False)]"/>
-                <filter name="empty" string="Vides"
+                <filter name="empty" string="Empty"
                         domain="[('skybox_order_ids', '=', False)]"/>
                 <separator/>
-                <filter name="open" string="Ouverts (reception)"
+                <filter name="open" string="Open (reception)"
                         domain="[('skybox_open_state', '=', 'open')]"/>
-                <filter name="processing" string="Ouverts (traitement)"
+                <filter name="processing" string="Open (processing)"
                         domain="[('skybox_open_state', '=', 'processing')]"/>
-                <filter name="closed" string="Fermes"
+                <filter name="closed" string="Closed"
                         domain="[('skybox_open_state', '=', 'closed')]"/>
-                <group expand="0" string="Regrouper par">
-                    <filter name="group_open_state" string="Etat"
+                <group expand="0" string="Group by">
+                    <filter name="group_open_state" string="State"
                             context="{'group_by': 'skybox_open_state'}"/>
-                    <filter name="group_bag_type" string="Type de bag"
+                    <filter name="group_bag_type" string="Bag type"
                             context="{'group_by': 'skybox_bag_type_id'}"/>
                 </group>
             </search>

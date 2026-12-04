@@ -8,53 +8,53 @@
         <field name="arch" type="xml">
             <xpath expr="//form" position="inside">
                 <app data-string="Skybox" string="Skybox" name="skybox">
-                    <block title="Integration Skybox" name="skybox_integration">
-                        <setting string="Code entrepot"
-                                 help="Code entrepot envoye dans le champ warehouseCode des appels vers Skybox (ex: WH-2026-00002). Defini une seule fois ici pour toute l'integration.">
+                    <block title="Skybox integration" name="skybox_integration">
+                        <setting string="Warehouse code"
+                                 help="Warehouse code sent in the warehouseCode field of calls to Skybox (e.g. WH-2026-00002). Set once here for the whole integration.">
                             <field name="skybox_warehouse_code" class="o_light_label"/>
                         </setting>
                     </block>
-                    <block title="Dates et heures" name="skybox_time">
-                        <setting string="Fuseau horaire"
-                                 help="Heure de travail de tout le monde : les dates s'affichent a cette heure quel que soit le fuseau de l'ordinateur. Les dates envoyees a Skybox partent avec ce decalage.">
+                    <block title="Dates and times" name="skybox_time">
+                        <setting string="Time zone"
+                                 help="Everyone's working time: dates are shown in this time zone whatever the computer's time zone. Dates sent to Skybox carry this offset.">
                             <field name="skybox_timezone" class="o_light_label"/>
                         </setting>
                     </block>
                     <block title="Pickers" name="skybox_pickers">
-                        <setting string="Redistribution des ordres"
-                                 help="Delai avant de redistribuer aux autres pickers les ordres d'un picker deconnecte ou inactif. 0 = immediat.">
+                        <setting string="Orders reassignment"
+                                 help="Delay before reassigning the orders of a disconnected or inactive picker to the other pickers. 0 = immediately.">
                             <field name="skybox_picker_reassign_delay" class="o_light_label" style="width: 6rem;"/>
                             <span class="ms-1">minutes</span>
                         </setting>
-                        <setting string="Colis par batch"
-                                 help="Nombre de colis regroupes automatiquement dans un batch (vague de picking) des qu'assez de colis prets s'accumulent. 0 = creation manuelle seule.">
+                        <setting string="Parcels per batch"
+                                 help="Number of parcels automatically grouped in a batch (picking wave) as soon as enough ready parcels accumulate. 0 = manual creation only.">
                             <field name="skybox_batch_size" class="o_light_label" style="width: 6rem;"/>
-                            <span class="ms-1">colis</span>
+                            <span class="ms-1">parcels</span>
                         </setting>
                     </block>
                     <block title="Stock" name="skybox_stock">
-                        <setting string="Anciennete des colis"
-                                 help="Menu Stock : recent (vert) avant le premier seuil, a surveiller (orange) jusqu'au second, ancien (rouge) au-dela.">
+                        <setting string="Parcel age"
+                                 help="Stock menu: recent (green) before the first threshold, to watch (orange) until the second, old (red) beyond.">
                             <div class="mt-2">
-                                <span class="o_light_label">A surveiller a partir de</span>
+                                <span class="o_light_label">To watch from</span>
                                 <field name="skybox_stock_warn_days" class="o_light_label mx-1" style="width: 4rem;"/>
-                                <span>jours</span>
+                                <span>days</span>
                             </div>
                             <div class="mt-1">
-                                <span class="o_light_label">Ancien a partir de</span>
+                                <span class="o_light_label">Old from</span>
                                 <field name="skybox_stock_old_days" class="o_light_label mx-1" style="width: 4rem;"/>
-                                <span>jours</span>
+                                <span>days</span>
                             </div>
                         </setting>
-                        <setting string="Alerte colis anciens"
-                                 help="Menu Stock : une pastille rouge sur chaque zone indique le nombre de colis en stock depuis au moins ce nombre de jours.">
+                        <setting string="Old parcels alert"
+                                 help="Stock menu: a red badge on each zone shows the number of parcels in stock for at least this number of days.">
                             <field name="skybox_stock_alert_days" class="o_light_label" style="width: 6rem;"/>
-                            <span class="ms-1">jours</span>
+                            <span class="ms-1">days</span>
                         </setting>
                     </block>
-                    <block title="Mouvements d'entrepot" name="skybox_movements">
-                        <setting string="Zones des etapes de preparation"
-                                 help="Codes de zone envoyes a Skybox pour le picking, l'emballage, le quai, la sortie et l'isolement des colis abimes.">
+                    <block title="Warehouse movements" name="skybox_movements">
+                        <setting string="Preparation steps zones"
+                                 help="Zone codes sent to Skybox for picking, packing, the dock, exit and isolation of damaged parcels.">
                             <div class="row mt-2">
                                 <label for="skybox_zone_picking" class="col-5 o_light_label"/>
                                 <field name="skybox_zone_picking" class="col-7"/>
@@ -69,9 +69,9 @@
                             </div>
                         </setting>
                     </block>
-                    <block title="Transporteur Express" name="skybox_express">
-                        <setting string="Connexion a l'API Express"
-                                 help="Au packing (scan du packer dans l'app), le carton est cree chez Express : POST {URL}/shipments/create avec l'en-tete X-API-KEY.">
+                    <block title="Express carrier" name="skybox_express">
+                        <setting string="Express API connection"
+                                 help="At packing (packer scan in the app), the carton is created at Express: POST {URL}/shipments/create with the X-API-KEY header.">
                             <div class="row mt-2">
                                 <label for="skybox_express_url" class="col-5 o_light_label"/>
                                 <field name="skybox_express_url" class="col-7"/>
@@ -81,8 +81,8 @@
                                 <field name="skybox_express_currency" class="col-7"/>
                             </div>
                         </setting>
-                        <setting string="Expediteur"
-                                 help="Adresse de l'expediteur envoyee a Express pour chaque carton.">
+                        <setting string="Sender"
+                                 help="Sender address sent to Express for each carton.">
                             <div class="row mt-2">
                                 <label for="skybox_express_sender_name" class="col-5 o_light_label"/>
                                 <field name="skybox_express_sender_name" class="col-7"/>
@@ -109,7 +109,7 @@
     </record>
 
     <record id="action_skybox_config_settings" model="ir.actions.act_window">
-        <field name="name">Parametres</field>
+        <field name="name">Settings</field>
         <field name="res_model">res.config.settings</field>
         <field name="view_mode">form</field>
         <field name="target">inline</field>
@@ -117,7 +117,7 @@
     </record>
 
     <menuitem id="menu_skybox_settings"
-              name="Parametres"
+              name="Settings"
               parent="menu_skybox_configuration"
               action="action_skybox_config_settings"
               sequence="1"/>

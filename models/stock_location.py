@@ -17,23 +17,21 @@ class StockLocation(models.Model):
 
     # --- Menu Stock : contenu des emplacements ---------------------------
     skybox_show_in_stock = fields.Boolean(
-        string="Afficher dans Stock", copy=False,
-        help="Emplacement affiche dans le menu Skybox > Stock, avec les "
-             "colis qui y sont ranges.")
+        string="Show in Stock", copy=False,
+        help="Location shown in the Skybox > Stock menu, with the parcels stored in it.")
     skybox_stock_items = fields.Json(
-        string="Colis en stock", compute='_compute_skybox_stock')
+        string="Parcels in stock", compute='_compute_skybox_stock')
     skybox_stock_count = fields.Integer(
-        string="Nombre de colis", compute='_compute_skybox_stock')
+        string="Number of parcels", compute='_compute_skybox_stock')
     skybox_alert_days = fields.Integer(
-        string="Alerte colis anciens (jours)",
+        string="Old parcels alert (days)",
         compute='_compute_skybox_day_settings',
-        help="Parametre Skybox : seuil (en jours) de la pastille d'alerte "
-             "du menu Stock.")
+        help="Skybox setting: threshold (in days) of the Stock menu alert badge.")
     skybox_warn_days = fields.Integer(
-        string="A surveiller a partir de (jours)",
+        string="Watch from (days)",
         compute='_compute_skybox_day_settings')
     skybox_old_days = fields.Integer(
-        string="Ancien a partir de (jours)",
+        string="Old from (days)",
         compute='_compute_skybox_day_settings')
 
     @api.model

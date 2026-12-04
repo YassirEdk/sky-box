@@ -16,6 +16,7 @@
  * arrives ou deplaces depuis l'actualisation precedente sont mis en
  * evidence pendant MARK_SECONDS.
  */
+import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { kanbanView } from "@web/views/kanban/kanban_view";
 import { KanbanRenderer } from "@web/views/kanban/kanban_renderer";
@@ -56,9 +57,9 @@ const ITEMS_FIELD = "skybox_stock_items";
 function ageTiles(board) {
     const { warnDays, oldDays } = ageLimits(board);
     return [
-        { level: "fresh", label: "Recents", hint: `< ${warnDays} j`, icon: "fa-leaf" },
-        { level: "warn", label: "A surveiller", hint: `${warnDays} - ${oldDays} j`, icon: "fa-clock-o" },
-        { level: "old", label: "Anciens", hint: `> ${oldDays} j`, icon: "fa-exclamation-triangle" },
+        { level: "fresh", label: _t("Recent"), hint: `< ${warnDays} ${_t("d")}`, icon: "fa-leaf" },
+        { level: "warn", label: _t("To watch"), hint: `${warnDays} - ${oldDays} ${_t("d")}`, icon: "fa-clock-o" },
+        { level: "old", label: _t("Old"), hint: `> ${oldDays} ${_t("d")}`, icon: "fa-exclamation-triangle" },
     ];
 }
 
@@ -146,9 +147,9 @@ function groupZones(zones) {
         keyOf = parentOf;
         labelOf = (key) => key.split("/").slice(common).join(" / ") || key.split("/").pop();
     } else {
-        const word = zones.every((zone) => /^zone\b/i.test(zone.name)) ? "Zone" : "Rangee";
+        const word = zones.every((zone) => /^zone\b/i.test(zone.name)) ? _t("Zone") : _t("Row");
         keyOf = (zone) => (zone.code.match(/^[A-Z]+/) || [""])[0];
-        labelOf = (key) => (key ? `${word} ${key}` : "Autres");
+        labelOf = (key) => (key ? `${word} ${key}` : _t("Others"));
     }
     const byKey = new Map();
     for (const zone of zones) {
@@ -160,7 +161,7 @@ function groupZones(zones) {
     }
     // Regroupement inutile (une seule rangee, ou une rangee par zone).
     if (byKey.size === 1 || byKey.size === zones.length) {
-        const label = (parents[0] || "").split("/").pop() || "Emplacements";
+        const label = (parents[0] || "").split("/").pop() || _t("Locations");
         return [{ key: "all", label, zones: [...zones].sort((a, b) => naturalCompare(a.name, b.name)) }];
     }
     return [...byKey.entries()]
@@ -212,11 +213,18 @@ export class SkyboxStockMap extends Component {
     }
 
     slotTitle(zone) {
-        const lines = [zone.name, `${zone.items.length} colis`];
+        const lines = [zone.name, _t("%s parcels", zone.items.length)];
         if (zone.oldestAge) {
-            lines.push(`Plus ancien : ${zone.oldestAge}`);
+            lines.push(_t("Oldest: %s", zone.oldestAge));
         }
         return lines.join("\n");
+    }
+
+    alertTitle(zone) {
+        return _t("%(count)s parcels in stock for %(days)s days or more", {
+            count: zone.alertCount,
+            days: this.board.alertDays,
+        });
     }
 
     select(zoneId) {
@@ -286,6 +294,24 @@ export class SkyboxStockDashboard extends Component {
     setMode(mode) {
         this.board.mode = mode;
         saveMode(mode);
+    }
+
+    resultsLabel(count) {
+        return count > 1 ? _t("results") : _t("result");
+    }
+
+    hideEmptyTitle() {
+        return this.board.hideEmpty ? _t("Show empty zones") : _t("Hide empty zones");
+    }
+
+    ageTileTitle(tile) {
+        return this.board.age === tile.level
+            ? _t("Remove the filter")
+            : _t("Show only: %s", tile.label);
+    }
+
+    oldestTitle(tracking) {
+        return this.isFocused(tracking) ? _t("Remove the filter") : _t("Find this parcel on the board");
     }
 
     toggleHideEmpty() {

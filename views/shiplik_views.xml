@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Journal des appels au backoffice -->
+    <record id="view_skybox_shiplik_log_list" model="ir.ui.view">
+        <field name="name">skybox.shiplik.log.list</field>
+        <field name="model">skybox.shiplik.log</field>
+        <field name="arch" type="xml">
+            <list string="Backoffice log (shipment)" create="0" edit="0"
+                  decoration-danger="status_code &gt;= 400 or status_code == 0"
+                  decoration-success="status_code &gt;= 200 and status_code &lt; 300">
+                <field name="date"/>
+                <field name="endpoint"/>
+                <field name="status_code"/>
+                <field name="summary"/>
+                <field name="order_id" optional="show"/>
+                <field name="carton_id" optional="show"/>
+                <field name="request_id" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_skybox_shiplik_log_form" model="ir.ui.view">
+        <field name="name">skybox.shiplik.log.form</field>
+        <field name="model">skybox.shiplik.log</field>
+        <field name="arch" type="xml">
+            <form string="Backoffice call" create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="date"/>
+                            <field name="endpoint"/>
+                            <field name="status_code"/>
+                            <field name="summary"/>
+                        </group>
+                        <group>
+                            <field name="request_id"/>
+                            <field name="order_id"/>
+                            <field name="carton_id"/>
+                        </group>
+                    </group>
+                    <group string="JSON sent">
+                        <field name="request_json" nolabel="1" widget="ace" options="{'mode': 'json'}"/>
+                    </group>
+                    <group string="JSON received">
+                        <field name="response_json" nolabel="1" widget="ace" options="{'mode': 'json'}"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_skybox_shiplik_log_search" model="ir.ui.view">
+        <field name="name">skybox.shiplik.log.search</field>
+        <field name="model">skybox.shiplik.log</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="request_id"/>
+                <field name="order_id"/>
+                <field name="carton_id"/>
+                <field name="request_json" string="Skybill / tracking"/>
+                <filter name="errors" string="Errors"
+                        domain="['|', ('status_code', '=', 0), ('status_code', '&gt;=', 400)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_skybox_shiplik_log" model="ir.actions.act_window">
+        <field name="name">Backoffice log (shipment)</field>
+        <field name="res_model">skybox.shiplik.log</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Demandes de changement apres cloture -->
+    <record id="view_skybox_shiplik_change_request_list" model="ir.ui.view">
+        <field name="name">skybox.shiplik.change.request.list</field>
+        <field name="model">skybox.shiplik.change.request</field>
+        <field name="arch" type="xml">
+            <list string="Change requests">
+                <field name="create_date" string="Created on"/>
+                <field name="expedition"/>
+                <field name="kind"/>
+                <field name="skybill_number"/>
+                <field name="carton_code"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'pending'"
+                       decoration-danger="state in ('refused', 'error')"/>
+                <field name="response_code" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_skybox_shiplik_change_request_form" model="ir.ui.view">
+        <field name="name">skybox.shiplik.change.request.form</field>
+        <field name="model">skybox.shiplik.change.request</field>
+        <field name="arch" type="xml">
+            <form string="Change request">
+                <header>
+                    <button name="action_send" type="object" string="Send to the backoffice"
+                            class="btn-primary" invisible="state == 'pending'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,pending"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="expedition" readonly="state == 'pending'"
+                                   placeholder="EXP-2026-0001"/>
+                            <field name="kind" readonly="state == 'pending'"/>
+                            <field name="skybill_number" readonly="state == 'pending'"/>
+                            <field name="carton_code" readonly="state == 'pending'"/>
+                        </group>
+                        <group>
+                            <field name="request_ref"/>
+                            <field name="response_code"/>
+                            <field name="response_message"/>
+                            <field name="request_id"/>
+                        </group>
+                    </group>
+                    <field name="description" readonly="state == 'pending'"
+                           placeholder="E.g. Wrong tracking on SB-2026-0860, to fix."/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_skybox_shiplik_change_request" model="ir.actions.act_window">
+        <field name="name">Change requests (backoffice)</field>
+        <field name="res_model">skybox.shiplik.change.request</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p>Once the backoffice has closed a shipment (EXPEDITION_CLOSED), a tracking or a carton can no longer be pushed: create a request, a backoffice agent will handle it.</p>
+        </field>
+    </record>
+
+    <!-- Cartons d'expedition (code carton -> Pret a expedier) -->
+    <record id="view_skybox_expedition_carton_list" model="ir.ui.view">
+        <field name="name">skybox.expedition.carton.list</field>
+        <field name="model">skybox.expedition.carton</field>
+        <field name="arch" type="xml">
+            <list string="Shipping cartons" create="0">
+                <field name="name"/>
+                <field name="parcel_count"/>
+                <field name="closed"/>
+                <field name="weight_kg"/>
+                <field name="created_by" optional="show"/>
+                <field name="create_date" string="Created on" optional="show"/>
+                <field name="shiplik_state" widget="badge"
+                       decoration-success="shiplik_state == 'sent'"
+                       decoration-warning="shiplik_state == 'pending'"
+                       decoration-danger="shiplik_state in ('refused', 'locked')"/>
+                <field name="shiplik_bag_number" optional="show"/>
+                <field name="shiplik_code" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_skybox_expedition_carton_form" model="ir.ui.view">
+        <field name="name">skybox.expedition.carton.form</field>
+        <field name="model">skybox.expedition.carton</field>
+        <field name="arch" type="xml">
+            <form string="Shipping carton" create="0">
+                <header>
+                    <button name="action_shiplik_push_bag" type="object"
+                            string="Push again to backoffice" icon="fa-refresh"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><i class="fa fa-archive me-2" title="Carton"/><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="parcel_count"/>
+                            <field name="closed"/>
+                            <field name="weight_kg"/>
+                            <field name="created_by"/>
+                        </group>
+                        <group string="Backoffice">
+                            <field name="shiplik_state" widget="badge"
+                                   decoration-success="shiplik_state == 'sent'"
+                                   decoration-warning="shiplik_state == 'pending'"
+                                   decoration-danger="shiplik_state in ('refused', 'locked')"/>
+                            <field name="shiplik_bag_number"/>
+                            <field name="shiplik_status"/>
+                            <field name="shiplik_code"/>
+                            <field name="shiplik_message"/>
+                            <field name="shiplik_request_id"/>
+                        </group>
+                    </group>
+                    <separator string="Bags packed in this carton"/>
+                    <field name="bag_session_ids" readonly="1" nolabel="1">
+                        <list>
+                            <field name="bag_id"/>
+                            <field name="state" widget="badge"
+                                   decoration-warning="state == 'open'"
+                                   decoration-success="state == 'closed'"/>
+                            <field name="scanned_count"/>
+                            <field name="remaining_at_close"/>
+                            <field name="forced"/>
+                            <field name="user_id"/>
+                            <field name="open_date"/>
+                            <field name="close_date"/>
+                        </list>
+                    </field>
+                    <separator string="Carton parcels"/>
+                    <field name="line_ids" readonly="1" nolabel="1">
+                        <list>
+                            <field name="tracking_number"/>
+                            <field name="carton_bag_id" string="Bag"/>
+                            <field name="skybill_number"/>
+                            <field name="order_id" string="Order"/>
+                            <field name="express_tracking_display" string="Express tracking"/>
+                            <field name="order_state"/>
+                            <field name="shiplik_state" widget="badge" string="Backoffice (tracking)"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_skybox_expedition_carton_search" model="ir.ui.view">
+        <field name="name">skybox.expedition.carton.search</field>
+        <field name="model">skybox.expedition.carton</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="line_ids" string="Parcel / Skybill"
+                       filter_domain="['|', '|', ('line_ids.tracking_number', 'ilike', self), ('line_ids.skybill_number', 'ilike', self), ('line_ids.express_tracking_number', 'ilike', self)]"/>
+                <filter name="open" string="Open" domain="[('closed', '=', False)]"/>
+                <filter name="closed" string="Closed" domain="[('closed', '=', True)]"/>
+                <filter name="bo_error" string="Backoffice refusal"
+                        domain="[('shiplik_state', 'in', ('refused', 'locked'))]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_skybox_expedition_carton" model="ir.actions.act_window">
+        <field name="name">Shipping cartons</field>
+        <field name="res_model">skybox.expedition.carton</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p>Cartons are created by the agent in the app (carton code scan): each packed parcel assigned to a carton becomes Ready to ship.</p>
+        </field>
+    </record>
+
+    <!-- Ordre : etat backoffice de chaque colis + bouton -->
+    <record id="view_skybox_preparation_order_form_shiplik" model="ir.ui.view">
+        <field name="name">skybox.preparation.order.form.shiplik</field>
+        <field name="model">skybox.preparation.order</field>
+        <field name="inherit_id" ref="skybox_custom.view_skybox_preparation_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='line_ids']/list/field[@name='express_tracking_number']" position="after">
+                <field name="shiplik_state" optional="show" widget="badge"
+                       string="Backoffice"
+                       decoration-success="shiplik_state == 'sent'"
+                       decoration-warning="shiplik_state == 'pending'"
+                       decoration-danger="shiplik_state in ('refused', 'locked')"
+                       column_invisible="parent.is_batch or parent.is_group"/>
+                <field name="shiplik_message" optional="hide"
+                       column_invisible="parent.is_batch or parent.is_group"/>
+                <field name="carton_id" optional="show"
+                       column_invisible="parent.is_batch or parent.is_group"/>
+            </xpath>
+            <xpath expr="//button[@name='action_print_label']" position="after">
+                <button name="action_shiplik_push" type="object"
+                        string="Push to backoffice" icon="fa-cloud-upload"
+                        invisible="is_batch or not express_tracking_number"/>
+            </xpath>
+        </field>
+    </record>
+
+    <menuitem id="menu_skybox_expedition_carton"
+              name="Shipping cartons"
+              parent="menu_skybox_shipping"
+              action="action_skybox_expedition_carton"
+              sequence="35"/>
+    <menuitem id="menu_skybox_shiplik_change_request"
+              name="Change requests"
+              parent="menu_skybox_shipping"
+              action="action_skybox_shiplik_change_request"
+              sequence="40"/>
+    <menuitem id="menu_skybox_shiplik_log"
+              name="Backoffice log (shipment)"
+              parent="menu_skybox_configuration"
+              action="action_skybox_shiplik_log"
+              sequence="95"/>
+
+</odoo>

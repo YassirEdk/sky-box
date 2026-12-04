@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 
 class SkyboxPrealerte(models.Model):
     _name = 'skybox.prealerte'
-    _description = "Prealerte"
+    _description = "Pre-alert"
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'id desc'
 
     skybox_past = fields.Boolean(
-        string="Termine (Past orders)", index=True, copy=False, readonly=True,
-        help="Expedie : l'ordre de preparation est termine, visible "
-             "uniquement dans Past orders.")
+        string="Done (Past orders)", index=True, copy=False, readonly=True,
+        help="Shipped: the preparation order is finished, visible only in Past orders.")
 
     name = fields.Char(
         string="Reference", required=True, default="New",
@@ -20,74 +20,72 @@ class SkyboxPrealerte(models.Model):
 
     # --- En-tete ---
     tracking_number = fields.Char(
-        string="Numero de tracking transporteur", tracking=True,
+        string="Carrier tracking number", tracking=True,
     )
     suite_number = fields.Char(
-        string="Suite du client", tracking=True,
+        string="Customer suite", tracking=True,
     )
     courier_id = fields.Many2one(
-        comodel_name='skybox.courier', string="Transporteur", tracking=True,
+        comodel_name='skybox.courier', string="Carrier", tracking=True,
     )
     tracking_id = fields.Many2one(
         comodel_name='skybox.tracking', string="Tracking sequence",
         tracking=True, ondelete='set null',
-        help="Tracking Odoo a l'origine de cette prealerte.",
+        help="Odoo tracking at the origin of this pre-alert.",
     )
     skybill = fields.Char(string="Skybill", tracking=True)
     partner_id = fields.Many2one(
-        comodel_name='res.partner', string="Client", tracking=True,
-        help="Client rattache a la prealerte (cree/mis a jour depuis le "
-             "backoffice).",
+        comodel_name='res.partner', string="Customer", tracking=True,
+        help="Customer linked to the pre-alert (created/updated from the backoffice).",
     )
     partner_ref = fields.Char(
-        related='partner_id.ref', string="Reference client", readonly=True,
+        related='partner_id.ref', string="Customer reference", readonly=True,
     )
     partner_email = fields.Char(
-        related='partner_id.email', string="Email client", readonly=True,
+        related='partner_id.email', string="Customer email", readonly=True,
     )
     partner_phone = fields.Char(
-        related='partner_id.phone', string="Telephone client", readonly=True,
+        related='partner_id.phone', string="Customer phone", readonly=True,
     )
     currency_id = fields.Many2one(
-        comodel_name='res.currency', string="Devise",
+        comodel_name='res.currency', string="Currency",
         default=lambda self: self.env.company.currency_id,
     )
     declared_value = fields.Monetary(
-        string="Valeur declaree", currency_field='currency_id', tracking=True,
+        string="Declared value", currency_field='currency_id', tracking=True,
     )
     line_total = fields.Monetary(
-        string="Total des articles", currency_field='currency_id',
+        string="Items total", currency_field='currency_id',
         compute='_compute_line_total', store=True,
     )
-    delivery_date = fields.Date(string="Date estimee", tracking=True)
+    delivery_date = fields.Date(string="Estimated date", tracking=True)
     notes = fields.Text(string="Notes")
 
     # --- Articles declares ---
     line_ids = fields.One2many(
         comodel_name='skybox.prealerte.line',
-        inverse_name='prealerte_id', string="Articles declares",
+        inverse_name='prealerte_id', string="Declared items",
     )
 
     # --- Facture ---
-    invoice_file = fields.Binary(string="Facture", attachment=True)
-    invoice_filename = fields.Char(string="Nom du fichier facture")
+    invoice_file = fields.Binary(string="Invoice", attachment=True)
+    invoice_filename = fields.Char(string="Invoice file name")
 
     # --- Matching avec le colis recu ---
-    matched_package_ref = fields.Char(string="Reference du colis recu")
-    matched_weight = fields.Float(string="Poids constate (kg)")
-    matched_date = fields.Date(string="Date de reception")
-    match_notes = fields.Text(string="Notes de rapprochement")
+    matched_package_ref = fields.Char(string="Received parcel reference")
+    matched_weight = fields.Float(string="Measured weight (kg)")
+    matched_date = fields.Date(string="Reception date")
+    match_notes = fields.Text(string="Matching notes")
 
     # --- Dimensions constatees (reprises du colis traite par Skybox) ---
     parcel_ids = fields.One2many(
         comodel_name='skybox.parcel', inverse_name='prealerte_id',
-        string="Colis Skybox",
+        string="Skybox parcels",
     )
     bag_id = fields.Many2one(
         comodel_name='stock.quant.package', string="Bag", tracking=True,
         compute='_compute_bag', store=True, readonly=False, index=True,
-        help="Bag ou se trouve le colis (bag de destination envoye par "
-             "Skybox, sinon bag source).",
+        help="Bag where the parcel is (destination bag sent by Skybox, otherwise source bag).",
     )
 
     @api.depends('parcel_ids.destination_bag_id', 'parcel_ids.source_bag_id')
@@ -99,19 +97,19 @@ class SkyboxPrealerte(models.Model):
                 rec.bag_id = bag
 
     length_cm = fields.Float(
-        string="Longueur (cm)", compute='_compute_dimensions', store=True,
+        string="Length (cm)", compute='_compute_dimensions', store=True,
         readonly=False)
     width_cm = fields.Float(
-        string="Largeur (cm)", compute='_compute_dimensions', store=True,
+        string="Width (cm)", compute='_compute_dimensions', store=True,
         readonly=False)
     height_cm = fields.Float(
-        string="Hauteur (cm)", compute='_compute_dimensions', store=True,
+        string="Height (cm)", compute='_compute_dimensions', store=True,
         readonly=False)
     volumetric_weight = fields.Float(
-        string="Poids volumetrique (kg)", digits=(12, 3),
+        string="Volumetric weight (kg)", digits=(12, 3),
         compute='_compute_dimensions', store=True, readonly=False)
     chargeable_weight = fields.Float(
-        string="Poids taxable (kg)", digits=(12, 3),
+        string="Chargeable weight (kg)", digits=(12, 3),
         compute='_compute_dimensions', store=True, readonly=False)
 
     processing_state = fields.Selection(
@@ -119,11 +117,10 @@ class SkyboxPrealerte(models.Model):
             ('not_processed', "Not processed"),
             ('processed', "Processed"),
         ],
-        string="Traitement Skybox", default='not_processed', required=True,
+        string="Skybox processing", default='not_processed', required=True,
         compute='_compute_processing_state', store=True, tracking=True,
         group_expand='_expand_processing_states',
-        help="Processed : Skybox a envoye les infos du colis (evenement "
-             "PARCEL_PROCESSED / PARCEL_UPDATED).",
+        help="Processed: Skybox sent the parcel information (PARCEL_PROCESSED / PARCEL_UPDATED event).",
     )
 
     @api.model
@@ -398,6 +395,196 @@ class SkyboxPrealerte(models.Model):
             if rec.matched_date != date:
                 rec.matched_date = date
 
+    # ------------------------------------------------------------------
+    # DEMO : simulation du traitement Skybox (PARCEL_PROCESSED)
+    # ------------------------------------------------------------------
+    def _demo_parcel_envelope(self):
+        """Enveloppe PARCEL_PROCESSED (contrat v2) realiste pour la
+        prealerte, avec des donnees de demonstration (skybill, mesures,
+        client, articles)."""
+        self.ensure_one()
+        import random
+        import uuid
+        from .skybox_event import format_skybox_datetime
+
+        env = self.env
+        now = fields.Datetime.now()
+        iso_now = format_skybox_datetime(env, now)
+        picking = env['stock.picking'].search([
+            ('picking_type_code', '=', 'incoming'),
+            ('tracking_number', '=ilike', self.tracking_number),
+            ('state', '!=', 'cancel'),
+        ], limit=1)
+
+        # Entrepot : doit etre connu d'Odoo si des codes Skybox existent.
+        Warehouse = env['stock.warehouse']
+        warehouse_code = (
+            picking.picking_type_id.warehouse_id.skybox_code
+            or env['ir.config_parameter'].sudo().get_param('skybox.warehouse_code')
+            or Warehouse.search([('skybox_code', '!=', False)], limit=1).skybox_code
+            or picking.picking_type_id.warehouse_id.code
+            or 'DEMO')
+
+        # Bag source : seulement s'il existe et n'est pas ouvert (sinon
+        # l'evenement serait rejete BAG_STILL_OPEN).
+        bag = picking.bag or self.bag_id
+        source_bag = bag.name if bag and bag.skybox_open_state != 'open' else None
+
+        # Client : celui de la prealerte, sinon un client de demo.
+        suite = self.suite_number or picking.suite_number or \
+            "SKY%05d" % random.randint(10000, 99999)
+        partner = self.partner_id or picking.client_id
+        if partner:
+            names = (partner.name or '').split(' ', 1)
+            customer = {
+                'customerId': partner.ref or "DEMO-%s" % suite,
+                'firstName': names[0],
+                'lastName': names[1] if len(names) > 1 else '',
+                'email': partner.email or "%s@demo.skybox.test" % suite.lower(),
+                'phone': partner.phone or "+212600000000",
+            }
+        else:
+            customer = {
+                'customerId': "DEMO-%s" % suite,
+                'firstName': "Client",
+                'lastName': "Demo %s" % suite,
+                'email': "%s@demo.skybox.test" % suite.lower(),
+                'phone': "+2126%08d" % random.randint(0, 99999999),
+            }
+
+        # Mesures (diviseur 5000 cm3/kg).
+        length = random.randint(15, 60)
+        width = random.randint(10, 40)
+        height = random.randint(5, 30)
+        weight = round(random.uniform(0.3, 8.0), 2)
+        volumetric = round(length * width * height / 5000.0, 3)
+        chargeable = max(weight, volumetric)
+
+        currency = self.currency_id.name or 'USD'
+        items = [{
+            'lineNo': i,
+            'description': line.description,
+            'quantity': line.quantity or 1,
+            'unitValue': line.unit_value or round(random.uniform(10, 150), 2),
+            'currency': currency,
+            'hsCode': line.hs_code or None,
+            'category': line.category or 'other',
+            'fragile': line.fragile,
+        } for i, line in enumerate(self.line_ids, start=1)] or [{
+            'lineNo': 1,
+            'description': "Article demo",
+            'quantity': 1,
+            'unitValue': round(random.uniform(10, 150), 2),
+            'currency': currency,
+            'category': 'other',
+            'fragile': False,
+        }]
+        declared = sum(i['quantity'] * i['unitValue'] for i in items)
+        skybill_number = "SKB%s%04d" % (now.strftime('%y%m%d'),
+                                        random.randint(0, 9999))
+
+        parcel = {
+            'trackingNumber': self.tracking_number,
+            'revision': 1,
+            'result': 'PROCESSED',
+            'expectedInBag': bool(source_bag),
+            'identification': 'TRACKING',
+            'shipmentStatus': 'READY_TO_SHIP',
+            'reception': {
+                'batchId': "ODOO-DEMO-%s" % now.strftime('%Y%m%d-%H%M%S'),
+                'sourceBagCode': source_bag,
+                'partnerReceivedAt': format_skybox_datetime(
+                    env, picking.create_date or now),
+                'receptionOutcome': 'RECEIVED',
+                'suiteNumberSentAtReception': suite,
+            },
+            'processing': {
+                'sessionId': "DEMO-SESSION-%s" % now.strftime('%H%M%S'),
+                'processedAt': iso_now,
+                'processedBy': "demo.operator",
+                'packageCondition': 'GOOD',
+                'notes': "Traitement de demonstration genere par Odoo.",
+            },
+            'ownership': {
+                'confirmed': True,
+                'source': 'PREALERT',
+                'suiteNumber': suite,
+                'customer': customer,
+            },
+            'measurements': {
+                'actualWeightKg': weight,
+                'lengthCm': length,
+                'widthCm': width,
+                'heightCm': height,
+                'volumetricWeightKg': volumetric,
+                'chargeableWeightKg': chargeable,
+                'volumetricDivisorCm3PerKg': 5000,
+            },
+            'skybill': {
+                'skybillNumber': skybill_number,
+                'status': 'CREATED',
+                'createdAt': iso_now,
+                'total': round(chargeable * 9.5 + 5, 2),
+                'currency': currency,
+            },
+            'preAlert': {
+                'preAlertId': self.name,
+                'status': 'MATCHED',
+                'courier': self.courier_id.name or picking.courier_id.name
+                or 'DHL',
+                'declaredValue': self.declared_value or declared,
+                'currency': currency,
+            },
+            'itemsSource': 'PREALERT',
+            'items': items,
+        }
+        return {
+            'eventId': str(uuid.uuid4()),
+            'eventType': 'PARCEL_PROCESSED',
+            'contractVersion': 2,
+            'occurredAt': iso_now,
+            'enqueuedAt': iso_now,
+            'sentAt': iso_now,
+            'attempt': 1,
+            'data': {
+                'warehouseCode': warehouse_code,
+                'parcel': parcel,
+            },
+        }
+
+    def action_demo_process(self):
+        """Bouton DEMO : simule l'evenement Skybox PARCEL_PROCESSED pour
+        chaque prealerte (passe par le meme traitement qu'un vrai callback)."""
+        Event = self.env['skybox.event'].sudo()
+        errors = []
+        for rec in self.filtered('tracking_number'):
+            if not rec.declared_value and rec.line_ids:
+                rec.declared_value = rec.line_total
+            envelope = rec._demo_parcel_envelope()
+            code, ack = Event._receive(envelope, {})
+            if ack.get('status') not in ('ACCEPTED', 'DUPLICATE'):
+                errors.append("%s : %s %s" % (
+                    rec.tracking_number, ack.get('reasonCode') or code,
+                    ack.get('message') or ''))
+            else:
+                if not rec.declared_value:
+                    rec.declared_value = envelope['data']['parcel'][
+                        'preAlert']['declaredValue']
+                rec.message_post(body="Traitement Skybox de demonstration : "
+                                      "skybill %s." % rec.skybill)
+        if errors:
+            raise UserError(_("Simulation refused: %s") % "\n".join(errors))
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': "Traitement demo",
+                'message': "%s colis traite(s) (skybill cree)." % len(self),
+                'type': 'success',
+                'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'},
+            },
+        }
+
     @api.model
     def _skybox_init_reception_dates(self):
         """Remplit la date de reception des prealertes existantes."""
@@ -407,37 +594,37 @@ class SkyboxPrealerte(models.Model):
 
 class SkyboxPrealerteLine(models.Model):
     _name = 'skybox.prealerte.line'
-    _description = "Article declare"
+    _description = "Declared item"
 
     prealerte_id = fields.Many2one(
-        comodel_name='skybox.prealerte', string="Prealerte",
+        comodel_name='skybox.prealerte', string="Pre-alert",
         required=True, ondelete='cascade',
     )
     currency_id = fields.Many2one(
-        related='prealerte_id.currency_id', string="Devise", store=True,
+        related='prealerte_id.currency_id', string="Currency", store=True,
     )
     description = fields.Char(string="Description", required=True)
-    quantity = fields.Float(string="Quantite", default=1.0)
+    quantity = fields.Float(string="Quantity", default=1.0)
     unit_value = fields.Monetary(
-        string="Valeur unitaire", currency_field='currency_id',
+        string="Unit value", currency_field='currency_id',
     )
     subtotal = fields.Monetary(
-        string="Sous-total", currency_field='currency_id',
+        string="Subtotal", currency_field='currency_id',
         compute='_compute_subtotal', store=True,
     )
-    hs_code = fields.Char(string="Code HS")
+    hs_code = fields.Char(string="HS code")
     category = fields.Selection(
         selection=[
-            ('electronics', "Electronique"),
-            ('clothing', "Vetements"),
+            ('electronics', "Electronics"),
+            ('clothing', "Clothes"),
             ('documents', "Documents"),
-            ('cosmetics', "Cosmetiques"),
-            ('food', "Alimentaire"),
-            ('other', "Autre"),
+            ('cosmetics', "Cosmetics"),
+            ('food', "Food"),
+            ('other', "Other"),
         ],
-        string="Categorie",
+        string="Category",
     )
-    fragile = fields.Boolean(string="Indicateur Fragile")
+    fragile = fields.Boolean(string="Fragile flag")
     notes = fields.Char(string="Notes")
 
     @api.depends('quantity', 'unit_value')

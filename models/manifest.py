@@ -9,5 +9,5 @@ class SkyboxManifest(models.Model):
 
     name = fields.Char(string="Reference", required=True)
     date = fields.Date(string="Date", default=fields.Date.context_today)
-    courier_id = fields.Many2one('skybox.courier', string="Transporteur")
+    courier_id = fields.Many2one('skybox.courier', string="Carrier")
     note = fields.Text(string="Notes")

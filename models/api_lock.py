@@ -19,14 +19,14 @@ KEEP_DAYS = 2
 
 class SkyboxApiLock(models.Model):
     _name = 'skybox.api.lock'
-    _description = "Verrou API Skybox"
+    _description = "Skybox API lock"
     _log_access = False
 
     name = fields.Char(required=True, index=True)
     touched_at = fields.Datetime()
 
     _sql_constraints = [
-        ('name_uniq', 'unique(name)', "Verrou deja present."),
+        ('name_uniq', 'unique(name)', "Lock already present."),
     ]
 
     @api.model

@@ -12,6 +12,7 @@
  * stock_warehouse_board.js). Hors de ce tableau, le widget a sa propre
  * horloge.
  */
+import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 import { Component, onMounted, onWillUnmount, reactive, useState } from "@odoo/owl";
@@ -27,15 +28,30 @@ const UNITS = [
     ["seconds", "second", "seconds"],
 ];
 
-// Unites courtes (bandeau, en-tetes de zone) : "14j 21h".
-const SHORT_UNITS = {
-    years: "a",
-    months: "mois",
-    days: "j",
-    hours: "h",
-    minutes: "min",
-    seconds: "s",
-};
+// Unites courtes (bandeau, en-tetes de zone) : "14d 21h" / "14j 21h".
+function shortUnit(key) {
+    return {
+        years: _t("y"),
+        months: _t("mo"),
+        days: _t("d"),
+        hours: _t("h"),
+        minutes: _t("min"),
+        seconds: _t("s"),
+    }[key];
+}
+
+// Libelles longs traduits (singulier, pluriel).
+function unitLabel(key, value) {
+    const labels = {
+        years: [_t("year"), _t("years")],
+        months: [_t("month"), _t("months")],
+        days: [_t("day"), _t("days")],
+        hours: [_t("hour"), _t("hours")],
+        minutes: [_t("minute"), _t("minutes")],
+        seconds: [_t("second"), _t("seconds")],
+    }[key];
+    return value === 1 ? labels[0] : labels[1];
+}
 
 // Anciennete en stock : recent avant warnDays, a surveiller avant oldDays,
 // ancien au-dela. Seuils des Parametres Skybox (board.warnDays /
@@ -86,9 +102,9 @@ export function stockAgeParts(receivedIso, now) {
     }
     const values = UNITS.map(([key]) => Math.floor(diff[key] || 0));
     const first = values.findIndex((value) => value > 0);
-    return UNITS.slice(first === -1 ? UNITS.length - 1 : first).map(([key, one, many], i, units) => {
+    return UNITS.slice(first === -1 ? UNITS.length - 1 : first).map(([key], i, units) => {
         const value = values[UNITS.length - units.length + i];
-        return { key, value, label: value === 1 ? one : many };
+        return { key, value, label: unitLabel(key, value) };
     });
 }
 
@@ -103,7 +119,7 @@ export function formatStockAge(receivedIso, now) {
 export function formatShortAge(receivedIso, now) {
     return stockAgeParts(receivedIso, now)
         .slice(0, 2)
-        .map((p) => `${p.value}${SHORT_UNITS[p.key]}`)
+        .map((p) => `${p.value}${shortUnit(p.key)}`)
         .join(" ");
 }
 
@@ -277,6 +293,14 @@ export class SkyboxZoneColumn extends Component {
         return initials(name);
     }
 
+    parcelsLabel(count) {
+        return _t("%s parcels", count);
+    }
+
+    inStockTitle(item) {
+        return _t("In stock for %s", this.age(item));
+    }
+
     receivedLabel(item) {
         if (!item.received_at) {
             return "";
@@ -305,7 +329,7 @@ export class SkyboxStockItemsField extends Component {
 
 export const skyboxStockItemsField = {
     component: SkyboxStockItemsField,
-    displayName: "Colis en stock (Skybox)",
+    displayName: _t("Parcels in stock (Skybox)"),
     supportedTypes: ["json"],
 };
 

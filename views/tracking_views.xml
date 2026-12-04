@@ -19,10 +19,18 @@
             </xpath>
             <xpath expr="//button[@name='action_assign']" position="replace"/>
             <xpath expr="//button[@name='do_unreserve']" position="replace">
-                <button name="action_check_tn" string="Match Prealertes" type="object"
+                <button name="action_check_tn" string="Match pre-alerts" type="object"
                         class="btn-primary"/>
+                <button name="action_create_prealerte" string="Create pre-alert"
+                        type="object" class="btn-secondary"/>
+            </xpath>
+            <!-- Numero propre du colis (WH/IN/00012-1, -2...) masque : on
+                 affiche la reference de reception (WH/IN/00012). -->
+            <xpath expr="//field[@name='name']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
             </xpath>
             <xpath expr="//field[@name='name']" position="after">
+                <field name="skybox_reception_id" string="Reference" optional="show"/>
                 <field name="tracking_number" optional="show"/>
                 <field name="client_id" optional="show"/>
                 <field name="suite_number" optional="show"/>
@@ -45,13 +53,58 @@
     </record>
 
     <!-- Action Receipts -->
+    <!-- Recherche Receipts : filtres par statut Prealertes / Skybox -->
+    <record id="view_skybox_receipts_search" model="ir.ui.view">
+        <field name="name">skybox.receipts.picking.search</field>
+        <field name="model">stock.picking</field>
+        <field name="arch" type="xml">
+            <search string="Receipts">
+                <field name="name"/>
+                <field name="tracking_number"/>
+                <field name="skybox_reception_id"/>
+                <field name="client_id"/>
+                <field name="suite_number"/>
+                <field name="bag"/>
+                <filter name="to_match" string="To match (Received / Not found)"
+                        domain="[('prealerte_status', 'in', ('ready_to_match', 'not_found'))]"/>
+                <separator/>
+                <filter name="ready_to_match" string="Ready to match"
+                        domain="[('prealerte_status', '=', 'ready_to_match')]"/>
+                <filter name="not_found" string="Not found"
+                        domain="[('prealerte_status', '=', 'not_found')]"/>
+                <filter name="matched" string="Matched"
+                        domain="[('prealerte_status', '=', 'matched')]"/>
+                <separator/>
+                <filter name="st_receipt" string="Receipt" domain="[('skybox_status', '=', 'receipt')]"/>
+                <filter name="st_processed" string="Processed" domain="[('skybox_status', '=', 'processed')]"/>
+                <filter name="st_stored" string="Stored" domain="[('skybox_status', '=', 'stored')]"/>
+                <filter name="st_canceled" string="Canceled" domain="[('skybox_status', '=', 'canceled')]"/>
+                <separator/>
+                <filter name="today" string="Received today"
+                        domain="[('create_date', '&gt;=', context_today().strftime('%Y-%m-%d'))]"/>
+                <group expand="0" string="Group by">
+                    <filter name="group_reception" string="Reception" context="{'group_by': 'skybox_reception_id'}"/>
+                    <filter name="group_prealerte" string="Pre-alerts" context="{'group_by': 'prealerte_status'}"/>
+                    <filter name="group_status" string="Status" context="{'group_by': 'skybox_status'}"/>
+                    <filter name="group_bag" string="Bag" context="{'group_by': 'bag'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'create_date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <record id="action_skybox_receipts" model="ir.actions.act_window">
         <field name="name">Receipts</field>
         <field name="res_model">stock.picking</field>
         <field name="view_mode">list,form</field>
         <field name="view_id" ref="view_skybox_receipts_picking_list"/>
-        <field name="domain">[('picking_type_code', '=', 'incoming'), ('skybox_status', '=', 'receipt'), ('skybox_past', '=', False)]</field>
-        <field name="context" eval="{'default_picking_type_id': ref('stock.picking_type_in')}"/>
+        <!-- Toutes les receptions, a tous les statuts (jamais retirees apres
+             le matching, le stockage ou l'expedition). Par defaut, filtre
+             "A matcher" (Ready to match + Not found) : le retirer pour tout voir. -->
+        <field name="domain">[('picking_type_code', '=', 'incoming')]</field>
+        <field name="search_view_id" ref="view_skybox_receipts_search"/>
+        <!-- Colis regroupes sous leur reference de reception (WH/IN/00012). -->
+        <field name="context" eval="{'default_picking_type_id': ref('stock.picking_type_in'), 'group_by': ['skybox_reception_id'], 'search_default_to_match': 1}"/>
     </record>
 
     <!-- Action Stock : receptions dont le statut est "stored" -->
@@ -73,7 +126,7 @@
                 <attribute name="string">Agent</attribute>
             </xpath>
             <xpath expr="//field[@name='location_dest_id'][@invisible=&quot;picking_type_code == 'outgoing'&quot;]" position="attributes">
-                <attribute name="string">Emplacement</attribute>
+                <attribute name="string">Location</attribute>
             </xpath>
             <xpath expr="//div[label[@for='partner_id']]" position="attributes">
                 <attribute name="invisible">1</attribute>
@@ -87,8 +140,13 @@
             <xpath expr="//header" position="inside">
                 <button name="action_open_store" string="Stored" type="object"
                         class="btn-primary" invisible="skybox_status != 'receipt'"/>
-                <button name="action_open_transfer" string="Transfert" type="object"
+                <button name="action_open_transfer" string="Transfer" type="object"
                         class="btn-secondary" invisible="skybox_status != 'stored'"/>
+                <button name="action_create_prealerte" string="Create pre-alert"
+                        type="object" class="btn-secondary"
+                        invisible="picking_type_code != 'incoming' or prealerte_status == 'matched' or not tracking_number"/>
+                <field name="prealerte_status" invisible="1"/>
+                <field name="tracking_number" invisible="1"/>
                 <field name="skybox_status" widget="statusbar"
                        statusbar_visible="receipt,stored,processed,canceled"/>
             </xpath>
@@ -122,12 +180,13 @@
             <xpath expr="//div[@name='button_box']/button[1]" position="before">
                 <button name="action_view_history" type="object"
                         class="oe_stat_button" icon="fa-history">
-                    <field string="Historique" name="history_count" widget="statinfo"/>
+                    <field string="History" name="history_count" widget="statinfo"/>
                 </button>
             </xpath>
             <xpath expr="//notebook" position="before">
                 <group string="Tracking" name="skybox_tracking">
                     <group>
+                        <field name="skybox_reception_id"/>
                         <field name="tracking_number"/>
                         <field name="suite_number"/>
                         <field name="courier_id"/>
@@ -160,7 +219,7 @@
         <field name="name">skybox.picking.history.list</field>
         <field name="model">skybox.picking.history</field>
         <field name="arch" type="xml">
-            <list string="Historique" create="0" edit="0">
+            <list string="History" create="0" edit="0">
                 <field name="date"/>
                 <field name="action" widget="badge"
                        decoration-info="action == 'received'"
@@ -180,7 +239,7 @@
         <field name="name">skybox.picking.history.form</field>
         <field name="model">skybox.picking.history</field>
         <field name="arch" type="xml">
-            <form string="Historique">
+            <form string="History">
                 <sheet>
                     <group>
                         <group>
@@ -205,16 +264,16 @@
         <field name="name">skybox.transfer.wizard.form</field>
         <field name="model">skybox.transfer.wizard</field>
         <field name="arch" type="xml">
-            <form string="Transfert">
+            <form string="Transfer">
                 <group>
                     <field name="picking_id" invisible="1"/>
                     <field name="current_location_id"/>
                     <field name="new_location_id"/>
                 </group>
                 <footer>
-                    <button name="action_confirm" string="Transferer" type="object"
+                    <button name="action_confirm" string="Transfer" type="object"
                             class="btn-primary"/>
-                    <button string="Annuler" class="btn-secondary" special="cancel"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
                 </footer>
             </form>
         </field>
@@ -232,9 +291,9 @@
                     <field name="location_dest_id"/>
                 </group>
                 <footer>
-                    <button name="action_confirm" string="Confirmer" type="object"
+                    <button name="action_confirm" string="Confirm" type="object"
                             class="btn-primary"/>
-                    <button string="Annuler" class="btn-secondary" special="cancel"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
                 </footer>
             </form>
         </field>

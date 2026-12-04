@@ -15,6 +15,10 @@ export class PasswordEyeField extends CharField {
         this.notification = useService("notification");
     }
 
+    eyeTitle() {
+        return this.eyeState.reveal ? _t("Hide") : _t("Show");
+    }
+
     toggleReveal() {
         this.eyeState.reveal = !this.eyeState.reveal;
     }
@@ -39,9 +43,9 @@ export class PasswordEyeField extends CharField {
             copied = this.legacyCopy(value);
         }
         if (copied) {
-            this.notification.add(_t("Cle copiee"), { type: "success" });
+            this.notification.add(_t("Key copied"), { type: "success" });
         } else {
-            this.notification.add(_t("Impossible de copier la cle"), {
+            this.notification.add(_t("Could not copy the key"), {
                 type: "danger",
             });
         }
@@ -79,7 +83,7 @@ export class PasswordEyeField extends CharField {
 export const passwordEyeField = {
     ...charField,
     component: PasswordEyeField,
-    displayName: "Mot de passe (oeil)",
+    displayName: _t("Password (eye)"),
     supportedTypes: ["char"],
 };
 

@@ -3,9 +3,15 @@
 """Agent d'impression Skybox.
 
 A lancer sur le PC relie a l'imprimante d'etiquettes. Il demande a Odoo
-chaque seconde s'il y a des etiquettes a imprimer, les imprime
+toutes les 0,5 s s'il y a des etiquettes a imprimer, les imprime
 sans fenetre, puis confirme a Odoo. Python 3.8+ seulement, aucune
 dependance a installer.
+
+Installation recommandee (Windows, une seule fois) : configuration
+enregistree + demarrage automatique avec Windows, relance si arret, PC
+maintenu eveille, journal dans skybox_print_agent.log :
+    python skybox_print_agent.py --url https://odoo.example.com --token XXX --printer "HP ..." --install
+    (desinstaller : python skybox_print_agent.py --uninstall)
 
 Exemples :
     # Test sans imprimante : enregistre les PDF dans un dossier
@@ -224,8 +230,53 @@ def report(client, job_id, success, message):
     _REPORTS.append(thread)
 
 
+# Jobs deja imprimes (garde 7 jours, fichier a cote de l'agent) : si Odoo
+# redonne un job dont la confirmation s'est perdue, il n'est pas reimprime,
+# on renvoie juste la confirmation (jamais de double etiquette).
+DONE_FILE = os.path.join(AGENT_DIR, 'skybox_print_agent_done.json')
+DONE_KEEP_SECONDS = 7 * 24 * 3600
+_DONE = {}
+_RECONFIRMED = {}
+
+
+def _load_done():
+    try:
+        with open(DONE_FILE, encoding='utf-8') as f:
+            data = json.load(f)
+        limit = time.time() - DONE_KEEP_SECONDS
+        _DONE.update({str(k): v for k, v in data.items() if isinstance(v, (int, float)) and v > limit})
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
+def _mark_done(job_id):
+    _DONE[str(job_id)] = time.time()
+    limit = time.time() - DONE_KEEP_SECONDS
+    for key in [k for k, v in _DONE.items() if v < limit]:
+        del _DONE[key]
+    tmp = DONE_FILE + '.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(_DONE, f)
+        os.replace(tmp, DONE_FILE)
+    except OSError as e:
+        log.warning("Liste des jobs imprimes non enregistree : %s", e)
+
+
 def handle(job, client, args, test_mode=False):
+    """Imprime le job. Retourne True si une etiquette a ete traitee
+    (imprimee, enregistree ou en echec), False pour un doublon ignore."""
     name = job.get('name') or job['id']
+    if str(job['id']) in _DONE:
+        # Deja imprime : confirmation perdue, Odoo l'a redonne. On renvoie la
+        # confirmation (au plus une fois par minute), jamais l'etiquette.
+        last = _RECONFIRMED.get(str(job['id']), 0)
+        if time.time() - last >= 60:
+            _RECONFIRMED[str(job['id'])] = time.time()
+            report(client, job['id'], True, "Deja imprime par l'agent (confirmation renvoyee, "
+                                            "pas de 2e etiquette)")
+            log.info("%s : deja imprime, pas de reimpression (confirmation renvoyee)", name)
+        return False
     start = time.monotonic()
     pdf = base64.b64decode(job.get('pdf_base64') or '')
     if not pdf.startswith(b'%PDF'):
@@ -257,46 +308,227 @@ def handle(job, client, args, test_mode=False):
         except OSError:
             pass
     took = time.monotonic() - start
+    _mark_done(job['id'])
     report(client, job['id'], True, "Imprime sur %s (envoi a l'imprimante en %.1f s)"
            % (args.printer or "l'imprimante par defaut", took))
     log.info("%s : imprime (%.1f s)", name, took)
 
 
+# ----------------------------------------------------------------------
+# Fonctionnement en continu (des mois sans intervention)
+# ----------------------------------------------------------------------
+CONFIG_FILE = os.path.join(AGENT_DIR, 'skybox_print_agent.json')
+LOG_FILE = os.path.join(AGENT_DIR, 'skybox_print_agent.log')
+TASK_NAME = 'Skybox Print Agent'
+CONFIG_KEYS = ('url', 'token', 'db', 'printer', 'interval', 'print_settings', 'sumatra')
+
+
+def load_config():
+    try:
+        with open(CONFIG_FILE, encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_config(args):
+    data = {k: getattr(args, k) for k in CONFIG_KEYS if getattr(args, k, None) not in (None, '')}
+    with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    log.info("Configuration enregistree : %s", CONFIG_FILE)
+
+
+def setup_logging(verbose):
+    """Journal dans un fichier tournant (5 Mo x 5 : jamais de disque plein)
+    + la console quand il y en a une (pas avec pythonw)."""
+    from logging.handlers import RotatingFileHandler
+    level = logging.DEBUG if verbose else logging.INFO
+    fmt = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+    root = logging.getLogger()
+    root.setLevel(level)
+    try:
+        fh = RotatingFileHandler(LOG_FILE, maxBytes=5 * 1024 * 1024, backupCount=5,
+                                 encoding='utf-8')
+        fh.setFormatter(fmt)
+        root.addHandler(fh)
+    except OSError:
+        pass
+    if sys.stderr is not None:
+        sh = logging.StreamHandler()
+        sh.setFormatter(fmt)
+        root.addHandler(sh)
+
+
+def keep_awake():
+    """Windows : le PC ne se met pas en veille tant que l'agent tourne
+    (l'ecran peut s'eteindre)."""
+    if not IS_WINDOWS:
+        return
+    try:
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+    except Exception as e:  # noqa: BLE001
+        log.warning("Mise en veille non bloquee : %s", e)
+
+
+_LOCK = []
+
+
+def single_instance(token):
+    """Un seul agent par imprimante sur ce PC (port local reserve, libere
+    automatiquement si l'agent s'arrete). Retourne False si deja lance."""
+    import socket
+    port = 47000 + int(hashlib.sha1((token or '').encode()).hexdigest()[:4], 16) % 2000
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind(('127.0.0.1', port))
+        sock.listen(1)
+    except OSError:
+        sock.close()
+        return False
+    _LOCK.append(sock)
+    return True
+
+
+def install_task():
+    """Windows : tache planifiee "Skybox Print Agent" - demarre a l'ouverture
+    de session, relancee toutes les minutes si elle s'arrete, et toutes les
+    5 minutes en garde-fou (un seul agent grace au verrou), sans limite de
+    duree, sans fenetre (pythonw)."""
+    if not IS_WINDOWS:
+        raise SystemExit("--install : Windows seulement (Linux : utilisez systemd).")
+    pythonw = os.path.join(os.path.dirname(sys.executable), 'pythonw.exe')
+    exe = pythonw if os.path.isfile(pythonw) else sys.executable
+    script = os.path.abspath(__file__)
+    ps = r'''
+$ErrorActionPreference = 'Stop'
+$a = New-ScheduledTaskAction -Execute '{exe}' -Argument '"{script}"' -WorkingDirectory '{wd}'
+$t1 = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$t2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
+$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+Register-ScheduledTask -TaskName '{task}' -Action $a -Trigger @($t1, $t2) -Settings $s -Force | Out-Null
+Start-ScheduledTask -TaskName '{task}'
+'''.format(exe=exe.replace("'", "''"), script=script.replace("'", "''"),
+           wd=AGENT_DIR.replace("'", "''"), task=TASK_NAME)
+    result = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+                            capture_output=True, text=True, timeout=120)
+    if result.returncode != 0:
+        raise SystemExit("Installation de la tache impossible :\n%s" % (result.stderr or result.stdout))
+    print("Tache '%s' installee et demarree : l'agent tourne en arriere-plan, demarre "
+          "avec Windows et redemarre tout seul. Journal : %s" % (TASK_NAME, LOG_FILE))
+
+
+def uninstall_task():
+    if not IS_WINDOWS:
+        raise SystemExit("--uninstall : Windows seulement.")
+    subprocess.run(['powershell', '-NoProfile', '-Command',
+                    "Stop-ScheduledTask -TaskName '%s' -ErrorAction SilentlyContinue; "
+                    "Unregister-ScheduledTask -TaskName '%s' -Confirm:$false" % (TASK_NAME, TASK_NAME)],
+                   timeout=60)
+    print("Tache '%s' supprimee." % TASK_NAME)
+
+
+def poll_forever(client, args):
+    """Boucle principale. Aucune erreur ne l'arrete : elle est journalisee
+    et l'agent reessaie (de plus en plus lentement si Odoo est injoignable,
+    au plus 30 s)."""
+    errors = 0
+    printed = 0
+    heartbeat = time.monotonic()
+    while True:
+        jobs = []
+        try:
+            jobs, test_mode = client.jobs()
+            worked = False
+            for job in jobs:
+                if handle(job, client, args, test_mode) is not False:
+                    worked = True
+                    printed += 1
+            # Rien de nouveau (doublons seulement) : pas de nouvelle demande
+            # immediate, on attend l'intervalle normal.
+            if not worked:
+                jobs = []
+            if errors:
+                log.info("Connexion a Odoo retablie")
+            errors = 0
+        except TokenRejected as e:
+            errors += 1
+            log.error("%s", e)
+        except Exception as e:  # noqa: BLE001 - reseau, Odoo, PDF... : on continue
+            errors += 1
+            if isinstance(e, (urllib.error.URLError, OSError, RuntimeError, ValueError)):
+                log.warning("Odoo injoignable (%s), nouvel essai...", e)
+            else:
+                log.exception("Erreur inattendue, l'agent continue")
+        if args.once:
+            for thread in _REPORTS:
+                thread.join(timeout=30)
+            return
+        if time.monotonic() - heartbeat >= 3600:
+            heartbeat = time.monotonic()
+            log.info("Agent actif : %s etiquette(s) traitee(s) depuis le demarrage", printed)
+        if jobs and not errors:
+            continue  # etiquettes en rafale : on redemande sans attendre
+        time.sleep(min(args.interval * (2 ** min(errors, 6)), 30) if errors else args.interval)
+
+
 def main():
+    cfg = load_config()
     parser = argparse.ArgumentParser(description="Agent d'impression Skybox")
-    parser.add_argument('--url', default=os.environ.get('SKYBOX_URL'),
+    parser.add_argument('--url', default=os.environ.get('SKYBOX_URL') or cfg.get('url'),
                         help="Adresse d'Odoo, ex : https://odoo.example.com")
-    parser.add_argument('--token', default=os.environ.get('SKYBOX_TOKEN'),
+    parser.add_argument('--token', default=os.environ.get('SKYBOX_TOKEN') or cfg.get('token'),
                         help="Jeton de l'imprimante (Skybox > Configuration > Imprimantes)")
-    parser.add_argument('--db', default=os.environ.get('SKYBOX_DB'),
+    parser.add_argument('--db', default=os.environ.get('SKYBOX_DB') or cfg.get('db'),
                         help="Base Odoo (seulement s'il y en a plusieurs)")
-    parser.add_argument('--printer', default=os.environ.get('SKYBOX_PRINTER'),
+    parser.add_argument('--printer', default=os.environ.get('SKYBOX_PRINTER') or cfg.get('printer'),
                         help="Nom de l'imprimante sur ce PC (defaut : imprimante par defaut)")
-    parser.add_argument('--interval', type=float, default=1,
-                        help="Secondes entre deux verifications (defaut : 1)")
+    parser.add_argument('--interval', type=float, default=float(cfg.get('interval') or 0.5),
+                        help="Secondes entre deux verifications (defaut : 0.5)")
     parser.add_argument('--dry-run', action='store_true',
                         help="N'imprime pas : enregistre les PDF dans --output-dir")
     parser.add_argument('--output-dir', default='etiquettes_test')
     parser.add_argument('--once', action='store_true',
                         help="Une seule verification puis quitte")
-    parser.add_argument('--sumatra', help="Chemin de SumatraPDF.exe (Windows)")
-    parser.add_argument('--print-settings', default='noscale',
+    parser.add_argument('--sumatra', default=cfg.get('sumatra'), help="Chemin de SumatraPDF.exe (Windows)")
+    parser.add_argument('--print-settings', default=cfg.get('print_settings') or 'noscale',
                         help="Reglages SumatraPDF (Windows), ex : noscale, fit")
     parser.add_argument('--lp-option', action='append',
                         help="Option CUPS (Linux), ex : --lp-option fit-to-page")
     parser.add_argument('--list-printers', action='store_true',
                         help="Affiche les imprimantes installees puis quitte")
+    parser.add_argument('--save-config', action='store_true',
+                        help="Enregistre url / token / imprimante dans skybox_print_agent.json")
+    parser.add_argument('--install', action='store_true',
+                        help="Windows : enregistre la configuration et installe le demarrage "
+                             "automatique (tache planifiee, relance si arret)")
+    parser.add_argument('--uninstall', action='store_true',
+                        help="Windows : supprime le demarrage automatique")
     parser.add_argument('-v', '--verbose', action='store_true')
     args = parser.parse_args()
 
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format='%(asctime)s %(levelname)s %(message)s')
+    setup_logging(args.verbose)
     if args.list_printers:
         list_printers()
         return
+    if args.uninstall:
+        uninstall_task()
+        return
     if not args.url or not args.token:
-        parser.error("--url et --token sont obligatoires")
+        parser.error("--url et --token sont obligatoires (ou dans skybox_print_agent.json)")
+    if args.save_config or args.install:
+        save_config(args)
+    if args.install:
+        install_task()
+        return
+    if not args.once and not single_instance(args.token):
+        log.info("Un agent tourne deja pour cette imprimante sur ce PC : arret.")
+        return
 
+    keep_awake()
+    _load_done()
     if IS_WINDOWS and not args.dry_run:
         # Des le demarrage : la premiere etiquette n'attend pas le telechargement.
         try:
@@ -304,29 +536,17 @@ def main():
         except RuntimeError as e:
             log.error("%s", e)
     client = OdooClient(args.url, args.token, args.db)
-    log.info("Agent demarre : %s, imprimante %s%s", args.url,
-             args.printer or "par defaut", " (TEST --dry-run)" if args.dry_run else "")
-    errors = 0
+    log.info("Agent demarre : %s, imprimante %s, verification toutes les %s s%s", args.url,
+             args.printer or "par defaut", args.interval, " (TEST --dry-run)" if args.dry_run else "")
+    # Garde-fou ultime : meme une erreur imprevue hors de la boucle ne
+    # l'arrete pas, elle redemarre apres 5 s.
     while True:
-        jobs = []
         try:
-            jobs, test_mode = client.jobs()
-            for job in jobs:
-                handle(job, client, args, test_mode)
-            if errors:
-                log.info("Connexion a Odoo retablie")
-            errors = 0
-        except (urllib.error.URLError, RuntimeError, OSError, ValueError) as e:
-            errors += 1
-            # Odoo injoignable : on reessaie, de plus en plus lentement (max 60 s).
-            log.warning("Odoo injoignable (%s), nouvel essai...", e)
-        if args.once:
-            for thread in _REPORTS:
-                thread.join(timeout=30)
-            break
-        if jobs and not errors:
-            continue  # etiquettes en rafale : on redemande sans attendre
-        time.sleep(min(args.interval * (2 ** min(errors, 5)), 60) if errors else args.interval)
+            poll_forever(client, args)
+            return
+        except Exception:  # noqa: BLE001
+            log.exception("Boucle principale arretee, redemarrage dans 5 s")
+            time.sleep(5)
 
 
 if __name__ == '__main__':

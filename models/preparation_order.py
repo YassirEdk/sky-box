@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import requests
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from .skybox_event import (
@@ -16,13 +16,18 @@ _logger = logging.getLogger(__name__)
 # Etapes de preparation, dans l'ordre (guide v2, section 11). On peut sauter
 # des etapes, jamais revenir en arriere.
 STEPS = [
-    ('new', "Nouveau", None),
+    ('new', "New", None),
     ('picking', "Picking", 'PICKING'),
     ('picked', "Picked", 'PICKED'),
     ('packed', "Packed", 'PACKED'),
-    ('ready', "Pret a expedier", 'READY_FOR_DISPATCH'),
-    ('dispatched', "Expedie", 'DISPATCHED'),
+    ('ready', "Ready to ship", 'READY_FOR_DISPATCH'),
+    ('dispatched', "Shipped", 'DISPATCHED'),
 ]
+
+# Libelles de statut deja enregistres dans le suivi (chatter) : anciens
+# libelles francais + libelles actuels (anglais / traduits en francais).
+SHIPPED_LABELS = ("Expedie", "Shipped")
+CANCELLED_LABELS = ("Annule", "Cancelled")
 STEP_RANK = {key: rank for rank, (key, _label, _code) in enumerate(STEPS)}
 STEP_CODE = {key: code for key, _label, code in STEPS if code}
 
@@ -76,170 +81,165 @@ BATCH_STATE_FROM_STATE = {
 class SkyboxPreparationOrder(models.Model):
     """Ordre de preparation envoye par Skybox (PREPARATION_ORDER)."""
     _name = 'skybox.preparation.order'
-    _description = "Ordre de preparation Skybox"
+    _description = "Skybox preparation order"
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'id desc'
 
     name = fields.Char(
-        string="Ordre Skybox", required=True, index=True, readonly=True,
+        string="Skybox order", required=True, index=True, readonly=True,
         copy=False)
     reference = fields.Char(
-        string="Reference Odoo", readonly=True, copy=False, index=True,
-        help="partnerOrderRef renvoye a Skybox.")
+        string="Odoo reference", readonly=True, copy=False, index=True,
+        help="partnerOrderRef returned to Skybox.")
     order_type = fields.Char(string="Type", readonly=True)
-    priority = fields.Char(string="Priorite", readonly=True)
+    priority = fields.Char(string="Priority", readonly=True)
     state = fields.Selection(
         selection=[(key, label) for key, label, _code in STEPS]
-        + [('cancelled', "Annule")],
-        string="Statut", default='new', required=True, tracking=True,
+        + [('cancelled', "Cancelled")],
+        string="Status", default='new', required=True, tracking=True,
         group_expand='_expand_states',
     )
-    warehouse_code = fields.Char(string="Code entrepot", readonly=True)
+    warehouse_code = fields.Char(string="Warehouse code", readonly=True)
     warehouse_id = fields.Many2one(
-        comodel_name='stock.warehouse', string="Entrepot")
+        comodel_name='stock.warehouse', string="Warehouse")
 
     skybill_number = fields.Char(string="Skybill", readonly=True)
-    skybill_status = fields.Char(string="Statut Skybill", readonly=True, tracking=True)
-    paid_at = fields.Datetime(string="Paye le", readonly=True)
+    skybill_status = fields.Char(string="Skybill status", readonly=True, tracking=True)
+    paid_at = fields.Datetime(string="Paid on", readonly=True)
 
-    suite_number = fields.Char(string="Suite du client", readonly=True)
-    partner_id = fields.Many2one(comodel_name='res.partner', string="Client")
+    suite_number = fields.Char(string="Customer suite", readonly=True)
+    partner_id = fields.Many2one(comodel_name='res.partner', string="Customer")
     # Consolidation : la commande Skybox (parent, "commande groupee") est
     # decoupee en un ordre par colis (enfants) ; seul le parent dialogue
     # avec Skybox.
     is_group = fields.Boolean(
-        string="Commande groupee", readonly=True, index=True,
-        help="Ordre Skybox de consolidation, decoupe en un ordre par colis.")
+        string="Grouped order", readonly=True, index=True,
+        help="Skybox consolidation order, split into one order per parcel.")
     parent_id = fields.Many2one(
-        comodel_name='skybox.preparation.order', string="Commande groupee parente",
+        comodel_name='skybox.preparation.order', string="Parent grouped order",
         readonly=True, index=True, ondelete='cascade')
     child_ids = fields.One2many(
         comodel_name='skybox.preparation.order', inverse_name='parent_id',
-        string="Ordres du regroupement")
-    child_count = fields.Integer(compute='_compute_child_count', string="Ordres")
+        string="Grouped orders")
+    child_count = fields.Integer(compute='_compute_child_count', string="Orders")
     parent_skybill_number = fields.Char(
         related='parent_id.skybill_number', string="Skybill parent")
     # --- Batch (vague de picking : plusieurs colis preleves ensemble) ---
     is_batch = fields.Boolean(
         string="Batch", readonly=True, index=True, copy=False,
-        help="Vague de picking : un ordre qui regroupe des colis de plusieurs "
-             "ordres Skybox, prepares ensemble par un picker.")
+        help="Picking wave: an order grouping parcels from several Skybox orders, prepared together by one picker.")
     batch_state = fields.Selection(
         selection=[
-            ('not_ready', "Pas pret"),
-            ('in_progress', "En cours"),
-            ('done', "Termine"),
+            ('not_ready', "Not ready"),
+            ('in_progress', "In progress"),
+            ('done', "Done"),
         ],
-        string="Statut du batch", compute='_compute_batch_state', store=True,
-        help="Avancement du batch : Pas pret (en attente du picker), En cours "
-             "(picking commence), Termine (tous les colis preleves).")
+        string="Batch status", compute='_compute_batch_state', store=True,
+        help="Batch progress: Not ready (waiting for the picker), In progress (picking started), Done (all parcels picked).")
     batch_id = fields.Many2one(
-        comodel_name='skybox.preparation.order', string="Batch d'appartenance",
+        comodel_name='skybox.preparation.order', string="Parent batch",
         index=True, ondelete='set null', copy=False,
-        help="Vague de picking (batch) qui regroupe cet ordre Skybox.")
+        help="Picking wave (batch) grouping this Skybox order.")
     batch_group = fields.Char(
-        string="Regroupement batch", compute='_compute_batch_group',
+        string="Batch grouping", compute='_compute_batch_group',
         store=True, index=True,
-        help="Cle de regroupement du tableau : le nom du batch si l'ordre "
-             "en fait partie (ou s'il est lui-meme un batch), sinon "
-             "\"Sans batch\".")
+        help="Board grouping key: the batch name if the order belongs to one (or is a batch itself), otherwise \"No batch\".")
     product_summary = fields.Text(
-        string="Produits", compute='_compute_product_summary',
-        help="Articles contenus dans chaque colis de cet ordre/batch.")
+        string="Products", compute='_compute_product_summary',
+        help="Items contained in each parcel of this order/batch.")
 
     agent_id = fields.Many2one(
         comodel_name='res.users', string="Picker", tracking=True, index=True,
-        help="Picker connecte a l'app mobile, affecte a tour de role.")
+        help="Picker connected to the mobile app, assigned in turn.")
 
-    ship_to_name = fields.Char(string="Destinataire")
-    ship_to_phone = fields.Char(string="Telephone")
-    ship_to_address = fields.Char(string="Adresse")
-    ship_to_city = fields.Char(string="Ville")
+    ship_to_name = fields.Char(string="Recipient")
+    ship_to_phone = fields.Char(string="Phone")
+    ship_to_address = fields.Char(string="Address")
+    ship_to_city = fields.Char(string="City")
     ship_to_country_id = fields.Many2one(
-        comodel_name='res.country', string="Pays")
+        comodel_name='res.country', string="Country")
 
-    total_parcels = fields.Integer(string="Nombre de colis", readonly=True)
-    total_weight = fields.Float(string="Poids total (kg)", readonly=True, digits=(12, 3))
+    total_parcels = fields.Integer(string="Number of parcels", readonly=True)
+    total_weight = fields.Float(string="Total weight (kg)", readonly=True, digits=(12, 3))
     instructions = fields.Text(string="Instructions", readonly=True)
-    requested_by = fields.Char(string="Demande par", readonly=True)
-    requested_at = fields.Datetime(string="Demande le", readonly=True)
+    requested_by = fields.Char(string="Requested by", readonly=True)
+    requested_at = fields.Datetime(string="Requested on", readonly=True)
 
-    cancel_reason = fields.Text(string="Motif d'annulation", readonly=True, tracking=True)
-    cancelled_at = fields.Datetime(string="Annule le", readonly=True)
+    cancel_reason = fields.Text(string="Cancellation reason", readonly=True, tracking=True)
+    cancelled_at = fields.Datetime(string="Cancelled on", readonly=True)
 
     # --- Demande d'annulation Skybox (PREPARATION_ORDER_CANCELLED) ---
     cancel_state = fields.Selection(
         selection=[
-            ('requested', "Annulation demandee"),
-            ('refused', "Annulation refusee"),
+            ('requested', "Cancellation requested"),
+            ('refused', "Cancellation refused"),
         ],
-        string="Demande d'annulation", readonly=True, tracking=True, index=True,
-        help="Annulation demandee : les etapes sont bloquees jusqu'a la "
-             "decision de l'entrepot (Confirmer l'annulation / Refuser).")
-    cancel_requested_by = fields.Char(string="Annulation demandee par", readonly=True)
-    cancel_requested_at = fields.Datetime(string="Annulation demandee le", readonly=True)
+        string="Cancellation request", readonly=True, tracking=True, index=True,
+        help="Cancellation requested: steps are blocked until the warehouse decides (Confirm cancellation / Refuse).")
+    cancel_requested_by = fields.Char(string="Cancellation requested by", readonly=True)
+    cancel_requested_at = fields.Datetime(string="Cancellation requested on", readonly=True)
     cancel_reached_step = fields.Char(
-        string="Etape connue de Skybox", readonly=True,
-        help="Derniere etape signalee a Skybox au moment de la demande.")
+        string="Step known by Skybox", readonly=True,
+        help="Last step reported to Skybox at the time of the request.")
     cancel_decision = fields.Selection(
-        selection=[('CANCELLED', "Annulation confirmee"), ('REFUSED', "Annulation refusee")],
-        string="Decision a envoyer", readonly=True,
-        help="Decision pas encore acceptee par Skybox : nouvel essai automatique.")
+        selection=[('CANCELLED', "Cancellation confirmed"), ('REFUSED', "Cancellation refused")],
+        string="Decision to send", readonly=True,
+        help="Decision not accepted by Skybox yet: automatic retry.")
     cancel_refuse_message = fields.Char(
-        string="Motif du refus",
-        help="Explication envoyee a Skybox si l'annulation est refusee.")
-    cancel_sync_message = fields.Char(string="Reponse Skybox (annulation)", readonly=True)
+        string="Refusal reason",
+        help="Explanation sent to Skybox if the cancellation is refused.")
+    cancel_sync_message = fields.Char(string="Skybox response (cancellation)", readonly=True)
     cancel_blocked = fields.Boolean(
-        string="Annulation en attente", compute='_compute_cancel_blocked',
-        help="Cet ordre ou sa commande groupee attend une decision d'annulation.")
-    last_event_id = fields.Char(string="Dernier eventId", readonly=True)
+        string="Cancellation pending", compute='_compute_cancel_blocked',
+        help="This order or its grouped order is waiting for a cancellation decision.")
+    last_event_id = fields.Char(string="Last eventId", readonly=True)
 
     # --- Carton final (PACKED) ---
-    package_code = fields.Char(string="Code carton")
+    package_code = fields.Char(string="Carton code")
 
     # --- Expedition (DISPATCHED) ---
-    carrier = fields.Char(string="Transporteur", tracking=True)
+    carrier = fields.Char(string="Carrier", tracking=True)
     carrier_tracking_number = fields.Char(
-        string="N° de suivi transporteur", tracking=True)
+        string="Carrier tracking no.", tracking=True)
 
     # --- Exception (EXCEPTION) ---
-    has_exception = fields.Boolean(string="Exception en cours", readonly=True)
-    exception_code = fields.Char(string="Code exception")
-    exception_message = fields.Char(string="Message exception")
+    has_exception = fields.Boolean(string="Exception in progress", readonly=True)
+    exception_code = fields.Char(string="Exception code")
+    exception_message = fields.Char(string="Exception message")
 
     # --- Synchronisation avec Skybox (appel d'avancement) ---
     sync_state = fields.Selection(
         selection=[
-            ('none', "Rien a envoyer"),
-            ('pending', "A envoyer"),
-            ('sent', "Envoye"),
-            ('error', "Erreur"),
+            ('none', "Nothing to send"),
+            ('pending', "To send"),
+            ('sent', "Sent"),
+            ('error', "Error"),
         ],
-        string="Envoi Skybox", default='none', readonly=True, tracking=True,
+        string="Skybox sending", default='none', readonly=True, tracking=True,
     )
-    pending_status = fields.Char(string="Etape a envoyer", readonly=True)
-    last_sent_status = fields.Char(string="Derniere etape envoyee", readonly=True)
-    sync_message = fields.Char(string="Reponse Skybox", readonly=True)
-    sync_date = fields.Datetime(string="Dernier envoi", readonly=True)
+    pending_status = fields.Char(string="Step to send", readonly=True)
+    last_sent_status = fields.Char(string="Last step sent", readonly=True)
+    sync_message = fields.Char(string="Skybox response", readonly=True)
+    sync_date = fields.Datetime(string="Last sending", readonly=True)
 
     line_ids = fields.One2many(
         comodel_name='skybox.preparation.order.line', inverse_name='order_id',
-        string="Colis a preparer",
+        string="Parcels to prepare",
     )
     event_ids = fields.One2many(
         comodel_name='skybox.event', inverse_name='preparation_order_id',
-        string="Evenements",
+        string="Events",
     )
 
     _sql_constraints = [
-        ('name_uniq', 'unique(name)', "Cet ordre de preparation existe deja."),
+        ('name_uniq', 'unique(name)', "This preparation order already exists."),
     ]
 
     # --- Affichage kanban ---
-    picked_count = fields.Integer(string="Colis preleves", compute='_compute_kanban_info')
-    pick_progress = fields.Integer(string="Avancement picking (%)", compute='_compute_kanban_info')
-    has_fragile = fields.Boolean(string="Contient du fragile", compute='_compute_kanban_info')
-    location_summary = fields.Char(string="Emplacements", compute='_compute_kanban_info')
+    picked_count = fields.Integer(string="Picked parcels", compute='_compute_kanban_info')
+    pick_progress = fields.Integer(string="Picking progress (%)", compute='_compute_kanban_info')
+    has_fragile = fields.Boolean(string="Contains fragile items", compute='_compute_kanban_info')
+    location_summary = fields.Char(string="Locations", compute='_compute_kanban_info')
 
     @api.depends('line_ids.pick_state', 'line_ids.fragile',
                  'line_ids.bag_id', 'line_ids.current_bag_code')
@@ -369,14 +369,22 @@ class SkyboxPreparationOrder(models.Model):
         return super().create(vals_list)
 
     @api.model
+    def _cycle_member(self, user):
+        """Utilisateur qui recoit des batches a tour de role quand il est
+        connecte a l'app : case Picker cochee (Admin implique Picker), quels
+        que soient ses autres roles."""
+        picker = self.env.ref('skybox_custom.group_skybox_picker', raise_if_not_found=False)
+        return bool(picker and picker in user.sudo().groups_id)
+
+    @api.model
     def _picker_cycle(self):
-        """Jetons du cycle des pickers, 1 par picker, dans l'ordre de connexion.
+        """Jetons du cycle des pickers, 1 par utilisateur, dans l'ordre de
+        connexion.
 
         Un picker deconnecte (jeton revoque/expire) ou inactif depuis
         PICKER_IDLE_MINUTES sort du cycle ; un nouveau connecte entre a la fin.
-        Seuls les Pickers comptent (pas les Agents/Managers/Admins)."""
+        Comptent : les utilisateurs avec la case Picker cochee."""
         picker = self.env.ref('skybox_custom.group_skybox_picker', raise_if_not_found=False)
-        agent = self.env.ref('skybox_custom.group_skybox_agent', raise_if_not_found=False)
         if not picker:
             return []
         now = fields.Datetime.now()
@@ -390,7 +398,7 @@ class SkyboxPreparationOrder(models.Model):
         cycle, seen = [], set()
         for token in tokens:
             user = token.user_id
-            if user.id in seen or (agent and agent in user.groups_id):
+            if user.id in seen or not self._cycle_member(user):
                 continue
             seen.add(user.id)
             cycle.append(token)
@@ -676,7 +684,7 @@ class SkyboxPreparationOrder(models.Model):
                 "Prealerte %s creee" % pre.name, pre.create_uid.name, 'prealerte')
         # Reception / stockage / transferts (historique des receptions)
         pickings = self._related_pickings(parcels)
-        actions = dict(self.env['skybox.picking.history']._fields['action'].selection)
+        actions = dict(self.env['skybox.picking.history']._fields['action']._description_selection(self.env))
         for h in self.env['skybox.picking.history'].sudo().search(
                 [('picking_id', 'in', pickings.ids)]):
             # Lignes automatiques des evenements Skybox (deja "Colis traite").
@@ -763,13 +771,13 @@ class SkyboxPreparationOrder(models.Model):
             for tv in msg.sudo().tracking_value_ids:
                 if previous and order.state == 'cancelled' and (
                         tv.field_id.name == 'cancel_state'
-                        or (tv.field_id.name == 'state' and tv.new_value_char == "Annule")):
+                        or (tv.field_id.name == 'state' and tv.new_value_char in CANCELLED_LABELS)):
                     # Ancien ordre annule : une seule ligne "Ordre annule".
                     continue
                 if from_group and not (
                         tv.field_id.name == 'cancel_state'
                         or (tv.field_id.name == 'state'
-                            and tv.new_value_char in ("Expedie", "Annule"))):
+                            and tv.new_value_char in SHIPPED_LABELS + CANCELLED_LABELS)):
                     # Commande groupee : ses autres etapes viennent des autres
                     # ordres du regroupement, pas de celui-ci.
                     continue
@@ -1047,7 +1055,7 @@ class SkyboxPreparationOrder(models.Model):
         for order in self:
             target = order._cancel_target()
             if target.cancel_state != 'requested':
-                raise UserError("Aucune demande d'annulation en attente sur %s." % target.name)
+                raise UserError(_("No pending cancellation request on %s.") % target.name)
             target.write({'cancel_decision': decision})
             target._send_cancellation()
         return self.mapped(lambda o: o._cancel_target())._sync_notification(cancel=True)
@@ -1062,7 +1070,7 @@ class SkyboxPreparationOrder(models.Model):
         if self.cancel_decision == 'REFUSED':
             payload['reasonCode'] = REFUSE_CODE.get(self.state, 'PREPARATION_UNDER_WAY')
             payload['message'] = self.cancel_refuse_message or "Preparation deja %s." % (
-                dict(self._fields['state'].selection).get(self.state, self.state))
+                dict(self._fields['state']._description_selection(self.env)).get(self.state, self.state))
         return payload
 
     def _send_cancellation(self):
@@ -1138,13 +1146,12 @@ class SkyboxPreparationOrder(models.Model):
         for order in self:
             if order._cancel_blocked():
                 raise UserError(
-                    "Skybox demande l'annulation de l'ordre %s : confirmez ou "
-                    "refusez l'annulation avant de continuer."
+                    _("Skybox requests the cancellation of order %s: confirm or refuse the cancellation before continuing.")
                     % order._cancel_target().name)
             if order.state == 'cancelled':
-                raise UserError("L'ordre %s est annule." % order.name)
+                raise UserError(_("Order %s is cancelled.") % order.name)
             if order.state == 'dispatched':
-                raise UserError("L'ordre %s est deja expedie." % order.name)
+                raise UserError(_("Order %s is already shipped.") % order.name)
 
     def _go_to(self, step):
         """Passe a l'etape `step` (jamais en arriere) et l'envoie a Skybox."""
@@ -1152,8 +1159,8 @@ class SkyboxPreparationOrder(models.Model):
         for order in self:
             if STEP_RANK[step] <= STEP_RANK[order.state]:
                 raise UserError(
-                    "Retour en arriere impossible : l'ordre %s est deja %s."
-                    % (order.name, dict(order._fields['state'].selection)[order.state]))
+                    _("Cannot go back: order %s is already %s.")
+                    % (order.name, dict(order._fields['state']._description_selection(order.env))[order.state]))
             if order.is_batch:
                 # Un batch ne dialogue pas avec Skybox : il repercute le picking
                 # sur les ordres Skybox sources de ses colis.
@@ -1166,8 +1173,7 @@ class SkyboxPreparationOrder(models.Model):
                 # y sont.
                 if step == 'dispatched':
                     raise UserError(
-                        "L'expedition se fait sur la commande groupee %s "
-                        "(un seul carton)." % order.parent_id.name)
+                        _("Shipping is done on the grouped order %s (a single carton).") % order.parent_id.name)
                 order.write({'state': step, 'has_exception': False})
                 order._step_movements(step)
                 continue
@@ -1211,8 +1217,6 @@ class SkyboxPreparationOrder(models.Model):
             target = min(target, STEP_RANK['ready'])
             step = STEPS[target][0]
             if STEP_RANK[step] > STEP_RANK[group.state]:
-                if step in ('packed', 'ready') and not group.package_code:
-                    group.package_code = group.reference
                 group._go_to(step)
 
     # Mouvements d'entrepot envoyes a chaque etape (colis preleves).
@@ -1274,13 +1278,18 @@ class SkyboxPreparationOrder(models.Model):
     def action_packed(self):
         self._check_open()
         self._fill_picked()
-        for order in self:
-            if not order.package_code:
-                order.package_code = order.reference
+        # Code carton : laisse vide, saisi par l'agent via l'API
+        # (/skybox/api/order/carton) - jamais la reference PREP.
         res = self._go_to('packed')
-        # Emballe : les colis sortent de leur bag de picking.
+        # Emballe : les colis sortent de leur bag de picking...
         self.line_ids.filtered('picking_bag_id').write({'picking_bag_id': False})
+        # ... et de leur batch (l'ordre passe dans la colonne Packed du tableau).
+        self._leave_batch()
         return res
+
+    def _leave_batch(self):
+        """Ordre Skybox emballe : tous ses colis sortent de leur batch."""
+        self.filtered(lambda o: not o.is_batch).mapped('line_ids')._leave_batch()
 
     def action_ready(self):
         self._check_open()
@@ -1291,13 +1300,10 @@ class SkyboxPreparationOrder(models.Model):
         for order in self:
             if order.state != 'ready':
                 raise UserError(
-                    "L'ordre %s doit etre Pret a expedier avant d'etre "
-                    "expedie." % order.name)
+                    _("Order %s must be Ready to ship before being shipped.") % order.name)
             if not order.carrier or not order.carrier_tracking_number:
                 raise UserError(
-                    "Renseignez le transporteur et le numero de suivi "
-                    "transporteur avant d'expedier : il devient le numero de "
-                    "suivi du client.")
+                    _("Fill in the carrier and the carrier tracking number before shipping: it becomes the customer's tracking number."))
         return self._go_to('dispatched')
 
     def action_exception(self):
@@ -1305,7 +1311,7 @@ class SkyboxPreparationOrder(models.Model):
         for order in self:
             if not order.exception_code or not order.exception_message:
                 raise UserError(
-                    "Renseignez le code et le message de l'exception.")
+                    _("Fill in the exception code and message."))
             if order.parent_id:
                 # Remontee a Skybox via la commande groupee.
                 order.has_exception = True
@@ -1330,8 +1336,7 @@ class SkyboxPreparationOrder(models.Model):
         for order in self.filtered(lambda o: o.state == 'cancelled'):
             if order.parent_id and order.parent_id.state == 'cancelled':
                 raise UserError(
-                    "Cet ordre fait partie de la commande groupee annulee %s : "
-                    "remettez la commande groupee en Nouveau." % order.parent_id.name)
+                    _("This order belongs to the cancelled grouped order %s: reset the grouped order to New.") % order.parent_id.name)
             orders = order | order.child_ids.filtered(lambda c: c.state == 'cancelled')
             # Un colis ne peut etre que dans un seul ordre en cours.
             for line in orders.filtered(lambda o: not o.is_group).line_ids:
@@ -1343,7 +1348,7 @@ class SkyboxPreparationOrder(models.Model):
                 ], limit=1)
                 if line.tracking_number and other:
                     raise UserError(
-                        "Le colis %s est deja dans l'ordre en cours %s."
+                        _("Parcel %s is already in the ongoing order %s.")
                         % (line.tracking_number, other.order_id.name))
             for rec in orders:
                 rec.line_ids.with_context(skybox_group_sync=True).write({'pick_state': False})
@@ -1400,7 +1405,8 @@ class SkyboxPreparationOrder(models.Model):
         ], order='id')
         # Position connue : range dans un bin (Stored) ou encore dans un bag.
         return lines.filtered(
-            lambda l: l.wh_location_id or l.bag_id or l.current_bag_code)
+            lambda l: l.wh_location_id or l.wh_bag_id or l.bag_id
+            or l.current_bag_code)
 
     def _make_batch(self, source_lines):
         """Cree un batch (vague de picking) avec les colis `source_lines`.
@@ -1650,74 +1656,73 @@ class SkyboxPreparationOrder(models.Model):
 
 class SkyboxPreparationOrderLine(models.Model):
     _name = 'skybox.preparation.order.line'
-    _description = "Colis de l'ordre de preparation"
+    _description = "Preparation order parcel"
 
     order_id = fields.Many2one(
-        comodel_name='skybox.preparation.order', string="Ordre",
+        comodel_name='skybox.preparation.order', string="Order",
         required=True, ondelete='cascade', index=True,
     )
     # --- Batch (vague de picking) ---
     batched = fields.Boolean(
-        string="Dans un batch", index=True, copy=False,
-        help="Ce colis est deja dans un batch : il ne peut pas etre mis dans "
-             "un autre.")
+        string="In a batch", index=True, copy=False,
+        help="This parcel is already in a batch: it cannot be put in another one.")
     source_order_id = fields.Many2one(
-        comodel_name='skybox.preparation.order', string="Ordre source",
+        comodel_name='skybox.preparation.order', string="Source order",
         index=True, ondelete='cascade',
-        help="Pour une ligne de batch : l'ordre Skybox d'ou vient le colis.")
+        help="For a batch line: the Skybox order the parcel comes from.")
     source_line_id = fields.Many2one(
-        comodel_name='skybox.preparation.order.line', string="Ligne source",
+        comodel_name='skybox.preparation.order.line', string="Source line",
         index=True, ondelete='cascade')
-    tracking_number = fields.Char(string="Numero de tracking")
-    parcel_id = fields.Many2one(comodel_name='skybox.parcel', string="Colis")
-    order_state = fields.Selection(related='order_id.state', string="Statut ordre")
-    order_partner_id = fields.Many2one(related='order_id.partner_id', string="Client")
+    tracking_number = fields.Char(string="Tracking number")
+    parcel_id = fields.Many2one(comodel_name='skybox.parcel', string="Parcels")
+    order_state = fields.Selection(related='order_id.state', string="Order status")
+    order_partner_id = fields.Many2one(related='order_id.partner_id', string="Customer")
     order_agent_id = fields.Many2one(related='order_id.agent_id', string="Picker")
-    order_carrier = fields.Char(related='order_id.carrier', string="Transporteur")
+    order_carrier = fields.Char(related='order_id.carrier', string="Carrier")
     order_carrier_tracking = fields.Char(
-        related='order_id.carrier_tracking_number', string="Suivi transporteur")
+        related='order_id.carrier_tracking_number', string="Carrier tracking")
     order_dispatched_at = fields.Datetime(
-        related='order_id.write_date', string="Expedie le")
+        related='order_id.write_date', string="Shipped on")
     skybill_number = fields.Char(string="Skybill")
-    current_bag_code = fields.Char(string="Bag actuel")
+    current_bag_code = fields.Char(string="Current bag")
     bag_id = fields.Many2one(comodel_name='stock.quant.package', string="Bag (Odoo)")
     # Bag ou le colis preleve a ete mis pour le picking (bouton "Mettre dans
     # un bag" du batch, ex. PICKING-01). Vide quand l'ordre est emballe :
     # le colis quitte alors le bag pour son carton.
+    # Ligne de batch : colis emballe, sorti du batch (le batch garde la
+    # ligne pour l'historique ; il disparait du tableau quand toutes ses
+    # lignes sont sorties).
+    batch_left = fields.Boolean(string="Left the batch (packed)", copy=False,
+                                index=True, readonly=True)
     picking_bag_id = fields.Many2one(
-        comodel_name='stock.quant.package', string="Bag du picking",
+        comodel_name='stock.quant.package', string="Picking bag",
         index=True, copy=False)
     zone_code = fields.Char(string="Zone")
-    aisle_code = fields.Char(string="Allee")
+    aisle_code = fields.Char(string="Aisle")
     rack_code = fields.Char(string="Rack")
-    location_code = fields.Char(string="Emplacement")
+    location_code = fields.Char(string="Location")
     location_id = fields.Many2one(
-        comodel_name='stock.location', string="Emplacement (Odoo)")
-    weight = fields.Float(string="Poids (kg)", digits=(12, 3))
-    length_cm = fields.Float(string="Longueur (cm)")
-    width_cm = fields.Float(string="Largeur (cm)")
-    height_cm = fields.Float(string="Hauteur (cm)")
+        comodel_name='stock.location', string="Location (Odoo)")
+    weight = fields.Float(string="Weight (kg)", digits=(12, 3))
+    length_cm = fields.Float(string="Length (cm)")
+    width_cm = fields.Float(string="Width (cm)")
+    height_cm = fields.Float(string="Height (cm)")
     fragile = fields.Boolean(string="Fragile")
     pick_state = fields.Selection(
         selection=[
-            ('PICKED', "Preleve"),
-            ('MISSING', "Manquant"),
-            ('DAMAGED', "Abime"),
+            ('PICKED', "Picked"),
+            ('MISSING', "Missing"),
+            ('DAMAGED', "Damaged"),
         ],
-        string="Etat au picking",
+        string="Picking state",
     )
 
     parcel_state = fields.Selection(
         selection=lambda self: self.env['skybox.preparation.order']._fields['state'].selection,
-        string="Statut", compute='_compute_parcel_state',
-        help="Ou en est le colis : Nouveau tant que son ordre / batch n'est "
-             "pas commence (meme encore dans un bag), Picking pendant le "
-             "picking tant qu'il n'est pas scanne, Picked une fois scanne "
-             "par l'app ; au-dela, le statut de son "
-             "ordre (pour une commande groupee, l'ordre du regroupement qui "
-             "contient le colis).")
+        string="Status", compute='_compute_parcel_state',
+        help="Where the parcel stands: New while its order / batch has not started (even if still in a bag), Picking during picking until it is scanned, Picked once scanned by the app; beyond that, the status of its order (for a grouped order, the grouped order containing the parcel).")
     parcel_order_id = fields.Many2one(
-        comodel_name='skybox.preparation.order', string="Ordre du colis",
+        comodel_name='skybox.preparation.order', string="Parcel order",
         compute='_compute_parcel_state')
 
     @api.depends('order_id.state', 'order_id.child_ids.state', 'pick_state',
@@ -1749,18 +1754,17 @@ class SkyboxPreparationOrderLine(models.Model):
                 line.parcel_state = order.state
 
     wh_location_id = fields.Many2one(
-        comodel_name='stock.location', string="Emplacement dans le WH",
+        comodel_name='stock.location', string="Location in the WH",
         compute='_compute_wh_location',
-        help="Bin ou le colis est stocke dans Odoo (reception au statut Stored).")
+        help="Bin where the parcel is stored in Odoo (reception in Stored status).")
     wh_bag_id = fields.Many2one(
-        comodel_name='stock.quant.package', string="Bag dans le WH",
+        comodel_name='stock.quant.package', string="Bag in the WH",
         compute='_compute_wh_location',
-        help="Bag ou se trouve le colis s'il n'est pas encore range.")
+        help="Bag where the parcel is if it is not stored yet.")
 
     current_place = fields.Char(
-        string="Emplacement actuel", compute='_compute_wh_location',
-        help="Bin ou le colis est range ; s'il n'est pas encore range, le bag "
-             "dans lequel il se trouve.")
+        string="Current location", compute='_compute_wh_location',
+        help="Bin where the parcel is stored; if not stored yet, the bag it is in.")
 
     def _compute_wh_location(self):
         Picking = self.env['stock.picking'].sudo()
@@ -1785,6 +1789,34 @@ class SkyboxPreparationOrderLine(models.Model):
                 bag = line.wh_bag_id.name or line.current_bag_code
                 line.current_place = ("Bag %s" % bag) if bag else False
 
+    def _leave_batch(self):
+        """Colis emballe (etiquette Express, ou ordre Packed) : il sort de son
+        batch -> carte a part dans la colonne Packed du tableau. Le batch
+        garde la ligne (historique : Skybill, suivi Express, qui a fait le
+        batch) ; quand tous ses colis sont sortis, il disparait du tableau
+        mais reste consultable (Track order)."""
+        lines = self.filtered(lambda l: not l.order_id.is_batch)
+        if not lines:
+            return
+        # Le packer a sorti le colis de son bag : le bag se vide colis par
+        # colis ; vide, il redevient libre pour un autre picker.
+        lines.filtered('picking_bag_id').sudo().write({'picking_bag_id': False})
+        Line = self.env['skybox.preparation.order.line'].sudo()
+        batch_lines = Line.search([('order_id.is_batch', '=', True),
+                                   ('source_line_id', 'in', lines.ids),
+                                   ('batch_left', '=', False)])
+        if not batch_lines:
+            return
+        batch_lines.write({'batch_left': True})
+        for batch in batch_lines.mapped('order_id'):
+            moved = batch_lines.filtered(lambda l, b=batch: l.order_id == b)
+            body = "Emballe, sorti du batch : %s" % ", ".join(
+                "%s (%s)" % (l.tracking_number or '-', l.source_order_id.name or '-')
+                for l in moved)
+            if not batch.line_ids.filtered(lambda l: not l.batch_left):
+                body += "<br/>Batch termine : tous ses colis sont emballes."
+            batch.message_post(body=body)
+
     def _current_position(self):
         """Position du colis donnee par Skybox dans l'ordre."""
         self.ensure_one()
@@ -1796,8 +1828,55 @@ class SkyboxPreparationOrderLine(models.Model):
             'locationCode': self.location_code,
         }
 
+    def _odoo_position(self):
+        """Position reelle du colis dans Odoo avant le prelevement : bin si
+        la reception est stockee, sinon le bag ou elle se trouve (ex.
+        PROCESSING-01) ; a defaut, la position donnee par Skybox."""
+        self.ensure_one()
+        if self.wh_location_id:
+            return self.wh_location_id._skybox_position()
+        if self.wh_bag_id:
+            return {'bagCode': self.wh_bag_id.name}
+        return self._current_position()
+
+    def _leave_reception_bag(self):
+        """Colis preleve : il sort du bag ou il attendait (PROCESSING-01...),
+        qui ne le liste plus ; historique de la reception."""
+        Picking = self.env['stock.picking'].sudo()
+        for line in self:
+            tracking = line.tracking_number or line.parcel_id.tracking_number
+            if not tracking:
+                continue
+            picking = line.parcel_id.picking_id or Picking.search([
+                ('picking_type_code', '=', 'incoming'),
+                ('tracking_number', '=ilike', tracking),
+                ('state', '!=', 'cancel'),
+            ], limit=1)
+            if (picking and picking.bag
+                    and picking.skybox_status in ('receipt', 'processed')):
+                old_bag = picking.bag
+                picking.bag = False
+                picking._log_history(
+                    'moved', bag=old_bag,
+                    note="Preleve (ordre %s) : sorti du bag %s" % (
+                        line.order_id.name, old_bag.name))
+                # Le colis reste physiquement dans ce bag tant que le picker
+                # ne le met pas dans un autre bag (scan avec "bag") : il est
+                # emballable depuis ce bag (/skybox/api/pack/bag).
+                source = line.source_line_id or line
+                if not source.picking_bag_id:
+                    vals = {'picking_bag_id': old_bag.id, 'bag_id': old_bag.id,
+                            'current_bag_code': old_bag.name}
+                    source.write(vals)
+                    if source != line:
+                        line.write({'bag_id': old_bag.id,
+                                    'current_bag_code': old_bag.name})
+
     def write(self, vals):
         old = {l.id: l.pick_state for l in self} if 'pick_state' in vals else {}
+        # Position reelle AVANT le prelevement (le colis quitte ensuite son bag).
+        before = {l.id: l._odoo_position() for l in self} \
+            if vals.get('pick_state') in ('PICKED', 'DAMAGED') else {}
         res = super().write(vals)
         if 'pick_state' in vals and not self.env.context.get('skybox_group_sync'):
             # Ordre d'une commande groupee : meme etat sur la ligne du parent
@@ -1811,12 +1890,13 @@ class SkyboxPreparationOrderLine(models.Model):
             return res
         if 'pick_state' in vals and vals['pick_state'] in ('PICKED', 'DAMAGED'):
             Movement = self.env['skybox.movement']
-            for line in self.filtered(lambda l: old.get(l.id) != l.pick_state):
+            changed = self.filtered(lambda l: old.get(l.id) != l.pick_state)
+            for line in changed:
                 if line.pick_state == 'PICKED':
                     Movement._record(
                         'PICKING', line.tracking_number,
                         {'zoneCode': Movement._zone('PICKING')},
-                        line._current_position(),
+                        before.get(line.id) or line._current_position(),
                         warehouse_code=line.order_id.warehouse_code,
                         preparation_order_id=line.order_id.id,
                         partner_reference=line.order_id.reference or line.order_id.name)
@@ -1824,12 +1904,13 @@ class SkyboxPreparationOrderLine(models.Model):
                     Movement._record(
                         'EXCEPTION', line.tracking_number,
                         {'zoneCode': Movement._zone('EXCEPTION')},
-                        line._current_position(),
+                        before.get(line.id) or line._current_position(),
                         warehouse_code=line.order_id.warehouse_code,
                         preparation_order_id=line.order_id.id,
                         partner_reference=line.order_id.reference or line.order_id.name,
                         reason_code='DAMAGED',
                         notes="Colis abime constate au picking")
+            changed._leave_reception_bag()
         return res
 
     def action_history(self):
@@ -1875,8 +1956,7 @@ class SkyboxPreparationOrderLine(models.Model):
         batch = self.env['skybox.preparation.order']._make_batch(self)
         if not batch:
             raise UserError(
-                "Aucun colis regroupable dans la selection (deja dans un "
-                "batch, ou ordre deja commence).")
+                _("No parcel can be grouped in the selection (already in a batch, or order already started)."))
         return {
             'type': 'ir.actions.act_window',
             'name': "Batch %s" % batch.name,

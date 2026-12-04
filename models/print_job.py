@@ -3,7 +3,7 @@
 
 Le serveur ne peut pas joindre une imprimante du reseau local : c'est
 l'agent d'impression (agent/skybox_print_agent.py), installe sur le PC
-relie a l'imprimante, qui interroge Odoo chaque seconde :
+relie a l'imprimante, qui interroge Odoo toutes les 0,5 s :
     GET  /skybox/print/jobs                 -> etiquettes a imprimer
     POST /skybox/print/jobs/<id>/done       -> resultat de l'impression
 (en-tete X-Printer-Token : jeton de l'imprimante).
@@ -13,7 +13,7 @@ import io
 import secrets
 from datetime import timedelta
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 # Un job pris par l'agent mais jamais confirme est redonne apres ce delai.
@@ -21,36 +21,86 @@ CLAIM_TIMEOUT_MINUTES = 5
 MAX_ATTEMPTS = 3
 # Une meme etiquette redemandee dans ce delai n'est pas reimprimee (double-clic).
 REPRINT_DELAY_SECONDS = 5
+# Alerte "agent arrete" : etiquette en attente depuis ce delai sans agent,
+# rappel au plus toutes les ALERT_REPEAT_MINUTES.
+ALERT_AFTER_SECONDS = 60
+ALERT_REPEAT_MINUTES = 30
 
 
 class SkyboxPrinter(models.Model):
     _name = 'skybox.printer'
-    _description = "Imprimante d'etiquettes"
+    _description = "Label printer"
     _order = 'sequence, name'
 
-    name = fields.Char(string="Nom", required=True,
-                       help="Ex : Poste emballage 1")
+    name = fields.Char(string="Name", required=True,
+                       help="E.g.: Packing station 1")
     sequence = fields.Integer(default=10)
     active = fields.Boolean(default=True)
     is_default = fields.Boolean(
-        string="Imprimante par defaut",
-        help="Recoit les etiquettes des packers sans imprimante attitree.")
+        string="Default printer",
+        help="Receives the labels of packers without an assigned printer.")
     test_mode = fields.Boolean(
-        string="Mode test",
-        help="L'agent n'imprime pas : il enregistre les PDF dans un dossier "
-             "du PC (etiquettes_test). Pour verifier la chaine sans imprimante.")
-    token = fields.Char(string="Jeton de l'agent", readonly=True, copy=False,
+        string="Test mode",
+        help="The agent does not print: it saves the PDFs in a folder of the PC (etiquettes_test). To check the chain without a printer.")
+    token = fields.Char(string="Agent token", readonly=True, copy=False,
                         groups='base.group_system')
     user_ids = fields.One2many(
         comodel_name='res.users', inverse_name='skybox_printer_id',
         string="Packers")
-    last_seen = fields.Datetime(string="Agent vu le", readonly=True)
-    agent_online = fields.Boolean(string="Agent connecte",
+    last_seen = fields.Datetime(string="Agent last seen", readonly=True)
+    agent_online = fields.Boolean(string="Agent connected",
                                   compute='_compute_agent_online')
     job_ids = fields.One2many(comodel_name='skybox.print.job',
-                              inverse_name='printer_id', string="Impressions")
-    pending_count = fields.Integer(string="En attente",
+                              inverse_name='printer_id', string="Prints")
+    pending_count = fields.Integer(string="Pending",
                                    compute='_compute_pending_count')
+    alert_sent_at = fields.Datetime(string="Last stopped-agent alert", readonly=True)
+
+    def _status_dict(self):
+        """Etat de l'imprimante pour l'app (scan du packer)."""
+        self.ensure_one()
+        data = {'name': self.name, 'online': self.agent_online,
+                'pending': self.pending_count,
+                'last_seen': fields.Datetime.to_string(self.last_seen) if self.last_seen else None}
+        if not self.agent_online:
+            data['warning'] = ("Imprimante %s hors ligne : l'agent d'impression du PC "
+                               "ne repond pas, l'etiquette attend (elle sortira des que "
+                               "l'agent redemarre)." % self.name)
+        return data
+
+    @api.model
+    def _cron_check_agents(self):
+        """Etiquettes en attente et agent arrete : notification (en haut a
+        droite, persistante) aux managers / admins Skybox, toutes les
+        ALERT_REPEAT_MINUTES au plus."""
+        now = fields.Datetime.now()
+        old = now - timedelta(seconds=ALERT_AFTER_SECONDS)
+        repeat = now - timedelta(minutes=ALERT_REPEAT_MINUTES)
+        groups = [self.env.ref(x, raise_if_not_found=False) for x in
+                  ('skybox_custom.group_skybox_manager', 'skybox_custom.group_skybox_admin')]
+        users = self.env['res.users'].sudo()
+        for group in groups:
+            if group:
+                users |= group.users
+        for printer in self.sudo().search([]):
+            if printer.agent_online:
+                if printer.alert_sent_at:
+                    printer.alert_sent_at = False
+                continue
+            waiting = self.env['skybox.print.job'].sudo().search_count([
+                ('printer_id', '=', printer.id), ('state', '=', 'pending'),
+                ('create_date', '<', old)])
+            if not waiting or (printer.alert_sent_at and printer.alert_sent_at > repeat):
+                continue
+            message = ("%s etiquette(s) en attente sur %s : l'agent d'impression ne "
+                       "repond plus (vu le %s). Verifiez le PC de l'imprimante." % (
+                           waiting, printer.name,
+                           fields.Datetime.to_string(printer.last_seen) if printer.last_seen else 'jamais'))
+            for user in users:
+                user._bus_send('simple_notification', {
+                    'title': "Imprimante hors ligne", 'message': message,
+                    'type': 'danger', 'sticky': True})
+            printer.alert_sent_at = now
 
     def _compute_agent_online(self):
         limit = fields.Datetime.now() - timedelta(minutes=1)
@@ -121,29 +171,38 @@ class SkyboxPrinter(models.Model):
 
 class SkyboxPrintJob(models.Model):
     _name = 'skybox.print.job'
-    _description = "Etiquette a imprimer"
+    _description = "Label to print"
     _order = 'id desc'
 
     name = fields.Char(string="Document", required=True)
-    printer_id = fields.Many2one(comodel_name='skybox.printer', string="Imprimante",
+    printer_id = fields.Many2one(comodel_name='skybox.printer', string="Printer",
                                  required=True, index=True, ondelete='cascade')
     order_id = fields.Many2one(comodel_name='skybox.preparation.order',
-                               string="Ordre", index=True, ondelete='set null')
+                               string="Order", index=True, ondelete='set null')
     pdf = fields.Binary(string="PDF", attachment=True, required=True)
-    filename = fields.Char(string="Fichier")
+    filename = fields.Char(string="File")
     state = fields.Selection(
-        selection=[('pending', "A imprimer"), ('printing', "Envoye a l'agent"),
-                   ('done', "Imprime"), ('error', "Erreur")],
-        string="Statut", default='pending', required=True, index=True)
-    attempts = fields.Integer(string="Tentatives", readonly=True)
-    claimed_at = fields.Datetime(string="Pris par l'agent le", readonly=True)
-    done_at = fields.Datetime(string="Imprime le", readonly=True)
+        selection=[('pending', "To print"), ('printing', "Sent to the agent"),
+                   ('done', "Printed"), ('error', "Error")],
+        string="Status", default='pending', required=True, index=True)
+    attempts = fields.Integer(string="Attempts", readonly=True)
+    claimed_at = fields.Datetime(string="Taken by the agent on", readonly=True)
+    done_at = fields.Datetime(string="Printed on", readonly=True)
     message = fields.Char(string="Message", readonly=True)
-    requested_by = fields.Many2one(comodel_name='res.users', string="Demande par",
+    requested_by = fields.Many2one(comodel_name='res.users', string="Requested by",
                                    default=lambda self: self.env.user, readonly=True)
 
     def action_retry(self):
-        self.write({'state': 'pending', 'message': False, 'attempts': 0})
+        """Reimprimer. Job deja imprime : nouveau job (l'agent ne reimprime
+        jamais un job qu'il a deja imprime, protection contre les doubles
+        etiquettes). Job en erreur / en attente : simplement renvoye."""
+        printed = self.filtered(lambda j: j.state == 'done')
+        for job in printed:
+            job.copy({'state': 'pending', 'message': False, 'attempts': 0,
+                      'claimed_at': False, 'done_at': False,
+                      'requested_by': self.env.user.id})
+        (self - printed).write({'state': 'pending', 'message': False, 'attempts': 0})
+        return True
 
     def _claim(self, printer, limit=10):
         """Jobs a imprimer pour l'agent de `printer` (marques "Envoye")."""
@@ -169,15 +228,15 @@ class ResUsers(models.Model):
     _inherit = 'res.users'
 
     skybox_printer_id = fields.Many2one(
-        comodel_name='skybox.printer', string="Imprimante d'etiquettes",
-        help="Imprimante du poste d'emballage de ce packer.")
+        comodel_name='skybox.printer', string="Label printer",
+        help="Printer of this packer's packing station.")
 
 
 class SkyboxPreparationOrder(models.Model):
     _inherit = 'skybox.preparation.order'
 
     print_job_ids = fields.One2many(comodel_name='skybox.print.job',
-                                    inverse_name='order_id', string="Impressions")
+                                    inverse_name='order_id', string="Prints")
 
     # _print_label (etiquette -> imprimante du packer) : voir
     # skybox.express.shipment.mixin (express.py), commun a l'ordre et au colis.
@@ -207,15 +266,14 @@ class SkyboxPreparationOrder(models.Model):
             else:
                 shipments = order._express_boxes().filtered('express_tracking_number')
             if not shipments:
-                raise UserError("Pas d'expedition Express pour l'ordre %s : %s"
+                raise UserError(_("No Express shipment for order %s: %s")
                                 % (order.name, order.express_message or ''))
             for shipment in shipments:
                 if not shipment._express_label_ready():
-                    raise UserError("Pas d'etiquette Express pour %s : %s" % (
+                    raise UserError(_("No Express label for %s: %s") % (
                         shipment.express_tracking_number,
                         shipment.express_message or ''))
             for shipment in shipments:
                 if not shipment._print_label():
-                    raise UserError("Aucune imprimante d'etiquettes configuree "
-                                    "(Configuration > Imprimantes).")
+                    raise UserError(_("No label printer configured (Configuration > Printers)."))
         return True

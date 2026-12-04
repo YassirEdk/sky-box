@@ -10,13 +10,14 @@
                 <field name="tracking_number"/>
                 <field name="order_id"/>
                 <field name="skybill_number" optional="show"/>
+                <field name="express_tracking_display" string="Express tracking"/>
                 <field name="order_partner_id"/>
                 <field name="order_agent_id" widget="many2one_avatar_user" optional="show"/>
                 <field name="weight" optional="show"/>
                 <field name="order_carrier"/>
                 <field name="order_carrier_tracking"/>
                 <field name="order_dispatched_at"/>
-                <button name="action_history" string="Historique" type="object"
+                <button name="action_history" string="History" type="object"
                         icon="fa-history" class="btn btn-sm btn-primary"/>
             </list>
         </field>
@@ -30,8 +31,16 @@
                 <field name="tracking_number"/>
                 <field name="order_id"/>
                 <field name="skybill_number"/>
-                <group expand="0" string="Regrouper par">
-                    <filter name="group_order" string="Ordre" context="{'group_by': 'order_id'}"/>
+                <field name="express_tracking_number" string="Express tracking"
+                       filter_domain="['|', ('express_tracking_number', 'ilike', self), ('order_id.express_tracking_number', 'ilike', self)]"/>
+                <!-- Par defaut : expedies ces 6 derniers mois (retirer le
+                     filtre pour voir tout l'historique). -->
+                <filter name="last_6_months" string="Last 6 months"
+                        domain="[('order_id.write_date', '&gt;=', (context_today() - relativedelta(months=6)).strftime('%Y-%m-%d'))]"/>
+                <filter name="last_12_months" string="Last 12 months"
+                        domain="[('order_id.write_date', '&gt;=', (context_today() - relativedelta(months=12)).strftime('%Y-%m-%d'))]"/>
+                <group expand="0" string="Group by">
+                    <filter name="group_order" string="Order" context="{'group_by': 'order_id'}"/>
                 </group>
             </search>
         </field>
@@ -45,10 +54,10 @@
         <field name="view_id" ref="view_skybox_past_colis_list"/>
         <field name="search_view_id" ref="view_skybox_past_colis_search"/>
         <field name="domain">[('order_id.state', '=', 'dispatched'), ('order_id.is_group', '=', False)]</field>
-        <field name="context">{'create': False}</field>
+        <field name="context">{'create': False, 'search_default_last_6_months': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Aucun colis expedie pour le moment
+                No parcel shipped yet
             </p>
         </field>
     </record>
@@ -64,15 +73,15 @@
         <field name="name">skybox.colis.history.form</field>
         <field name="model">skybox.colis.history</field>
         <field name="arch" type="xml">
-            <form string="Historique du colis" create="0" edit="0">
+            <form string="Parcel history" create="0" edit="0">
                 <div class="o_skybox_tl_header">
-                    <div class="o_skybox_tl_header_icon"><i class="fa fa-cube" title="Colis"/></div>
+                    <div class="o_skybox_tl_header_icon"><i class="fa fa-cube" title="Parcels"/></div>
                     <div class="flex-grow-1">
                         <h3 class="mb-0"><field name="tracking_number" readonly="1"/></h3>
                         <div class="text-muted">
-                            <span invisible="not order_id">Ordre <field name="order_id" readonly="1"
+                            <span invisible="not order_id">Order <field name="order_id" readonly="1"
                                   class="d-inline" options="{'no_open': True}"/></span>
-                            <span invisible="order_id or not parcel_id">Colis traite</span>
+                            <span invisible="order_id or not parcel_id">Processed parcel</span>
                             <span invisible="not partner_id"> · <field name="partner_id" readonly="1"
                                   class="d-inline" options="{'no_open': True}"/></span>
                             <span invisible="partner_id or not parcel_partner_id"> · <field
@@ -83,7 +92,7 @@
                     </div>
                     <div class="text-end" invisible="not carrier_tracking_number">
                         <span class="badge rounded-pill text-bg-success">
-                            <i class="fa fa-truck me-1" title="Expedie"/>Expedie
+                            <i class="fa fa-truck me-1" title="Shipped"/>Shipped
                         </span>
                         <div class="small text-muted mt-1">
                             <field name="carrier" readonly="1" class="d-inline"/>
@@ -93,7 +102,7 @@
                 </div>
                 <field name="history_html" readonly="1" nolabel="1"/>
                 <footer>
-                    <button string="Fermer" special="cancel" class="btn-secondary"/>
+                    <button string="Close" special="cancel" class="btn-secondary"/>
                 </footer>
             </form>
         </field>

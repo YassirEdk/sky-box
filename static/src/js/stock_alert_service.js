@@ -10,6 +10,7 @@
  * Une notification deja affichee n'est pas dupliquee. Plusieurs onglets
  * ouverts : un seul fait le rappel (verrou localStorage).
  */
+import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { escape } from "@web/core/utils/strings";
 import { markup } from "@odoo/owl";
@@ -100,7 +101,7 @@ export const skyboxStockAlertService = {
         function notify(alert, days) {
             let close = () => {};
             close = notification.add(alertBody(alert), {
-                title: `Colis en stock depuis ${days} jours ou plus`,
+                title: _t("Parcels in stock for %s days or more", days),
                 type: "danger",
                 className: `o_skybox_alert_notif o_skybox_an_${alert.id}`,
                 sticky: true,
@@ -111,7 +112,7 @@ export const skyboxStockAlertService = {
                         onClick: () => closeAnimated(alert.id, close),
                     },
                     {
-                        name: "Ne plus me rappeler",
+                        name: _t("Do not remind me again"),
                         onClick: async () => {
                             await orm.call(MODEL, "skybox_dismiss", [[alert.id]]);
                             closeAnimated(alert.id, close);

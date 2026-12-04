@@ -4,7 +4,7 @@ from odoo import fields, models
 
 class SkyboxStoreWizard(models.TransientModel):
     _name = 'skybox.store.wizard'
-    _description = "Stocker la reception"
+    _description = "Store the reception"
 
     picking_id = fields.Many2one(
         comodel_name='stock.picking', string="Reception", required=True,
@@ -13,7 +13,7 @@ class SkyboxStoreWizard(models.TransientModel):
         comodel_name='stock.quant.package', string="Bag",
     )
     location_dest_id = fields.Many2one(
-        comodel_name='stock.location', string="Emplacement de destination",
+        comodel_name='stock.location', string="Destination location",
     )
 
     def action_confirm(self):

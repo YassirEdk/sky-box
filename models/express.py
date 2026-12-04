@@ -19,13 +19,15 @@ Skybill envoye a Express (pkgSn, unique chez Express) : celui de l'ordre
 s'il n'a qu'un colis ; sinon le Skybill propre du colis, ou a defaut
 <Skybill de l'ordre>-<n> (n = rang du colis dans l'ordre).
 """
+import base64
+import io
 import json
 import logging
 from datetime import timedelta
 
 import requests
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from .print_job import REPRINT_DELAY_SECONDS
@@ -40,20 +42,20 @@ EXPRESS_TIMEOUT = 30
 # Champs obligatoires pour Express : (cle du payload, libelle pour l'erreur).
 REQUIRED_FIELDS = [
     ('pkgSn', "Skybill"),
-    ('consigneeName', "Nom du destinataire"),
-    ('consigneePhoneNumber', "Telephone du destinataire"),
-    ('consigneeAddress1', "Adresse du destinataire"),
-    ('consigneeCity', "Ville du destinataire"),
-    ('consigneeState', "Region du destinataire"),
-    ('consigneeCountry', "Pays du destinataire"),
-    ('consigneePostCode', "Code postal du destinataire"),
-    ('senderName', "Nom de l'expediteur (Parametres)"),
-    ('senderPhoneNumber', "Telephone de l'expediteur (Parametres)"),
-    ('senderAddress', "Adresse de l'expediteur (Parametres)"),
-    ('senderCity', "Ville de l'expediteur (Parametres)"),
-    ('senderState', "Region de l'expediteur (Parametres)"),
-    ('senderCountry', "Pays de l'expediteur (Parametres)"),
-    ('senderPostCode', "Code postal de l'expediteur (Parametres)"),
+    ('consigneeName', "Recipient name"),
+    ('consigneePhoneNumber', "Recipient phone"),
+    ('consigneeAddress1', "Recipient address"),
+    ('consigneeCity', "Recipient city"),
+    ('consigneeState', "Recipient region"),
+    ('consigneeCountry', "Recipient country"),
+    ('consigneePostCode', "Recipient postal code"),
+    ('senderName', "Sender name (Settings)"),
+    ('senderPhoneNumber', "Sender phone (Settings)"),
+    ('senderAddress', "Sender address (Settings)"),
+    ('senderCity', "Sender city (Settings)"),
+    ('senderState', "Sender region (Settings)"),
+    ('senderCountry', "Sender country (Settings)"),
+    ('senderPostCode', "Sender postal code (Settings)"),
 ]
 
 
@@ -89,6 +91,101 @@ def _express_result(data, pkg_sn):
                 items[0] if items else {})
 
 
+def _express_post_shipment(env, shipment):
+    """POST {URL Express}/shipments/create d'une expedition deja validee.
+    Retourne un dict : ok, tracking, request_body, response_body, message."""
+    api_key = _express_param(env, 'api_key')
+    url = _express_param(env, 'url', DEFAULT_EXPRESS_URL).rstrip('/') + '/shipments/create'
+    shipment = {k: v for k, v in shipment.items()
+                if v is not False and v is not None and v != ''}
+    body = {'shipments': [shipment]}
+    request_body = json.dumps(body, indent=2, ensure_ascii=False)
+    try:
+        resp = requests.post(url, json=body, timeout=EXPRESS_TIMEOUT,
+                             headers={'Content-Type': 'application/json', 'X-API-KEY': api_key})
+    except requests.RequestException as e:
+        _logger.warning("Express %s : %s", shipment.get('pkgSn'), e)
+        return {'ok': False, 'request_body': request_body, 'response_body': None,
+                'message': "Express injoignable : %s" % e}
+    response_body = resp.text[:20000]
+    try:
+        data = resp.json()
+    except ValueError:
+        data = {}
+    result = _express_result(data, shipment['pkgSn'])
+    tracking = result.get('trackingNumber')
+    if resp.ok and tracking and result.get('creationStatus') is not False:
+        return {'ok': True, 'tracking': str(tracking), 'request_body': request_body,
+                'response_body': response_body}
+    message = (result.get('message') or result.get('error')
+               or (data.get('message') if isinstance(data, dict) else None)
+               or (data.get('error') if isinstance(data, dict) else None)
+               or resp.text[:300] or resp.reason)
+    if resp.status_code == 409:
+        message = "Skybill %s deja cree chez Express (%s)" % (shipment['pkgSn'], message)
+    elif resp.status_code in (401, 403):
+        message = "Cle API Express refusee (HTTP %s) : %s" % (resp.status_code, message)
+    else:
+        message = "HTTP %s : %s" % (resp.status_code, message)
+    return {'ok': False, 'request_body': request_body, 'response_body': response_body,
+            'message': message}
+
+
+def _express_check_shipment(shipment, who=''):
+    """Message d'erreur si l'expedition ne peut pas partir, sinon None."""
+    missing = [label for key, label in REQUIRED_FIELDS if not shipment.get(key)]
+    if missing:
+        return "Champs manquants : %s" % ", ".join(missing)
+    if len(str(shipment['pkgSn'])) > 50:
+        return "Skybill trop long pour Express (50 caracteres max)."
+    if not shipment.get('totalPrice') or shipment['totalPrice'] <= 0:
+        # Express refuse un prix nul ("totalPrice: must be greater than 0").
+        return ("Valeur du colis %s manquante (prix des produits ou valeur "
+                "declaree du colis) : Express refuse un prix a 0." % who)
+    return None
+
+
+def _express_get_label(env, reference):
+    """POST {URL Express}/shipments/label -> (pdfBase64, None) ou (None, message)."""
+    api_key = _express_param(env, 'api_key')
+    url = _express_param(env, 'url', DEFAULT_EXPRESS_URL).rstrip('/') + '/shipments/label'
+    try:
+        resp = requests.post(url, json={'reference': reference}, timeout=EXPRESS_TIMEOUT,
+                             headers={'Content-Type': 'application/json', 'X-API-KEY': api_key or ''})
+        data = resp.json()
+    except (requests.RequestException, ValueError) as e:
+        _logger.warning("Etiquette Express %s : %s", reference, e)
+        return None, "Expedition %s creee, etiquette non recue : %s" % (reference, e)
+    result = data.get('data') if isinstance(data, dict) and isinstance(data.get('data'), dict) else data
+    pdf = result.get('pdfBase64') if isinstance(result, dict) else None
+    if not resp.ok or not pdf:
+        message = (isinstance(data, dict) and data.get('message')) or resp.text[:300]
+        return None, "Expedition %s creee, etiquette non recue (HTTP %s) : %s" % (
+            reference, resp.status_code, message)
+    return pdf, None
+
+
+def _pdf_page(pdf_b64, index, expected_pages):
+    """Page `index` (0 = premiere) d'un PDF base64, en base64 ; None si le PDF
+    n'a pas `expected_pages` pages (on garde alors le PDF entier)."""
+    try:
+        from odoo.tools.pdf import PdfFileReader, PdfFileWriter
+        data = base64.b64decode(pdf_b64)
+        reader = PdfFileReader(io.BytesIO(data), strict=False)
+        count = len(reader.pages) if hasattr(reader, 'pages') else reader.getNumPages()
+        if count != expected_pages or not (0 <= index < count):
+            return None
+        page = reader.pages[index] if hasattr(reader, 'pages') else reader.getPage(index)
+        writer = PdfFileWriter()
+        (writer.add_page if hasattr(writer, 'add_page') else writer.addPage)(page)
+        out = io.BytesIO()
+        writer.write(out)
+        return base64.b64encode(out.getvalue())
+    except Exception:  # noqa: BLE001
+        _logger.exception("Etiquette Express : decoupage du PDF impossible")
+        return None
+
+
 class SkyboxExpressLog(models.Model):
     """Expeditions creees chez Express, enregistrees tout de suite dans une
     transaction a part (jamais annulee avec la requete).
@@ -100,16 +197,16 @@ class SkyboxExpressLog(models.Model):
     (409) et le colis reste bloque. Avant tout appel, _send_express reprend
     donc le suivi deja obtenu pour ce colis."""
     _name = 'skybox.express.log'
-    _description = "Expedition Express creee (journal)"
+    _description = "Express shipment created (log)"
     _order = 'id desc'
     _log_access = False
 
-    line_id = fields.Integer(string="Colis (id)", index=True, readonly=True)
+    line_id = fields.Integer(string="Parcel (id)", index=True, readonly=True)
     pkg_sn = fields.Char(string="Skybill", index=True, readonly=True)
-    tracking_number = fields.Char(string="Suivi Express", readonly=True)
-    request_body = fields.Text(string="JSON envoye", readonly=True)
-    response_body = fields.Text(string="JSON recu", readonly=True)
-    logged_at = fields.Datetime(string="Le", readonly=True)
+    tracking_number = fields.Char(string="Express tracking", readonly=True)
+    request_body = fields.Text(string="JSON sent", readonly=True)
+    response_body = fields.Text(string="JSON received", readonly=True)
+    logged_at = fields.Datetime(string="On", readonly=True)
 
     @api.model
     def _get(self, line_id):
@@ -144,20 +241,20 @@ class SkyboxExpressShipmentMixin(models.AbstractModel):
     un seul carton par ordre) et a la ligne de colis (une expedition par
     colis)."""
     _name = 'skybox.express.shipment.mixin'
-    _description = "Expedition Express"
+    _description = "Express shipment"
 
     express_state = fields.Selection(
-        selection=[('sent', "Envoye"), ('error', "Erreur")],
-        string="Envoi Express", readonly=True, copy=False)
+        selection=[('sent', "Sent"), ('error', "Error")],
+        string="Express shipment", readonly=True, copy=False)
     express_tracking_number = fields.Char(
-        string="Suivi Express", readonly=True, copy=False, index=True)
-    express_message = fields.Char(string="Reponse Express", readonly=True, copy=False)
-    express_date = fields.Datetime(string="Envoye a Express le", readonly=True, copy=False)
-    express_request = fields.Text(string="JSON envoye", readonly=True, copy=False)
-    express_response = fields.Text(string="JSON recu", readonly=True, copy=False)
-    express_label = fields.Binary(string="Etiquette Express", attachment=True,
+        string="Express tracking", readonly=True, copy=False, index=True)
+    express_message = fields.Char(string="Express response", readonly=True, copy=False)
+    express_date = fields.Datetime(string="Sent to Express on", readonly=True, copy=False)
+    express_request = fields.Text(string="JSON sent", readonly=True, copy=False)
+    express_response = fields.Text(string="JSON received", readonly=True, copy=False)
+    express_label = fields.Binary(string="Express label", attachment=True,
                                   readonly=True, copy=False)
-    express_label_filename = fields.Char(string="Fichier etiquette", copy=False)
+    express_label_filename = fields.Char(string="Label file", copy=False)
 
     def _express_fail(self, message, request_body=None, response_body=None):
         self.write({
@@ -177,26 +274,9 @@ class SkyboxExpressShipmentMixin(models.AbstractModel):
         self.ensure_one()
         if not self.express_tracking_number:
             return False
-        api_key = _express_param(self.env, 'api_key')
-        url = _express_param(self.env, 'url', DEFAULT_EXPRESS_URL).rstrip('/') + '/shipments/label'
-        try:
-            resp = requests.post(
-                url, json={'reference': self.express_tracking_number},
-                timeout=EXPRESS_TIMEOUT,
-                headers={'Content-Type': 'application/json', 'X-API-KEY': api_key or ''})
-            data = resp.json()
-        except (requests.RequestException, ValueError) as e:
-            _logger.warning("Etiquette Express %s : %s", self.display_name, e)
-            self.express_message = "Expedition %s creee, etiquette non recue : %s" % (
-                self.express_tracking_number, e)
-            return False
-        result = data.get('data') if isinstance(data, dict) and isinstance(
-            data.get('data'), dict) else data
-        pdf = result.get('pdfBase64') if isinstance(result, dict) else None
-        if not resp.ok or not pdf:
-            message = (isinstance(data, dict) and data.get('message')) or resp.text[:300]
-            self.express_message = "Expedition %s creee, etiquette non recue (HTTP %s) : %s" % (
-                self.express_tracking_number, resp.status_code, message)
+        pdf, message = _express_get_label(self.env, self.express_tracking_number)
+        if not pdf:
+            self.express_message = message
             return False
         self.write({
             'express_label': pdf,
@@ -207,6 +287,11 @@ class SkyboxExpressShipmentMixin(models.AbstractModel):
     def _express_label_order(self):
         """Ordre de preparation auquel rattacher l'impression."""
         raise NotImplementedError
+
+    def _express_print_name(self):
+        """Nom du travail d'impression (sert aussi a l'anti double-scan)."""
+        self.ensure_one()
+        return "Etiquette %s" % (self.express_tracking_number or self.display_name)
 
     def _print_label(self, user=None):
         """Met l'etiquette Express dans la file de l'imprimante du packer."""
@@ -220,7 +305,7 @@ class SkyboxExpressShipmentMixin(models.AbstractModel):
                 " | Aucune imprimante configuree."
             return False
         return self.env['skybox.print.job'].sudo().create({
-            'name': "Etiquette %s" % (self.express_tracking_number or self.display_name),
+            'name': self._express_print_name(),
             'printer_id': printer.id,
             'order_id': self._express_label_order().id,
             'pdf': self.express_label,
@@ -239,8 +324,58 @@ class SkyboxPreparationOrderLine(models.Model):
     _name = 'skybox.preparation.order.line'
     _inherit = ['skybox.preparation.order.line', 'skybox.express.shipment.mixin']
 
+    express_tracking_display = fields.Char(
+        string="Express tracking", compute='_compute_express_tracking_display',
+        help="Express tracking of the parcel (its shipment), or the order's for a legacy single-shipment sending.")
+
+    @api.depends('express_tracking_number', 'order_id.express_tracking_number')
+    def _compute_express_tracking_display(self):
+        for line in self:
+            line.express_tracking_display = (
+                line.express_tracking_number
+                or (line.order_id.express_tracking_number
+                    if not any(line.order_id.line_ids.mapped('express_tracking_number'))
+                    else False)
+                or False)
+
+    express_piece_label = fields.Char(
+        string="Piece", compute='_compute_express_piece',
+        help="Parcel rank in the order (1/3, 2/3...): piece of the Express shipment of a consolidation, and page of its label.")
+
+    @api.depends('order_id.line_ids', 'order_id.line_ids.pick_state')
+    def _compute_express_piece(self):
+        for line in self:
+            index, total = line._express_piece()
+            line.express_piece_label = "%s/%s" % (index, total) if total else False
+
+    def _express_piece(self):
+        """(rang, total) du colis parmi les colis expedies de son ordre."""
+        self.ensure_one()
+        order = self.order_id
+        if not order or order.is_batch or order.is_group:
+            return 0, 0
+        ids = sorted(order._express_boxes().ids)
+        if self.id not in ids:
+            return 0, len(ids)
+        return ids.index(self.id) + 1, len(ids)
+
+    def _express_print_name(self):
+        name = super()._express_print_name()
+        if self.order_id._express_consolidated():
+            name += " %s" % self.express_piece_label
+        return name
+
     def _express_label_order(self):
         return self.order_id
+
+    def _express_ship_sn(self):
+        """Skybill de l'expedition Express (pkgSn) : celui de la commande pour
+        une consolidation (une expedition, un colis = une piece), sinon celui
+        du colis."""
+        self.ensure_one()
+        if self.order_id._express_consolidated():
+            return self.order_id.skybill_number or self.order_id.name
+        return self._express_pkg_sn()
 
     def _express_pkg_sn(self):
         """Skybill envoye a Express (pkgSn), unique par colis."""
@@ -283,7 +418,13 @@ class SkyboxPreparationOrderLine(models.Model):
 
         partner = order.partner_id
         country = order.ship_to_country_id.with_context(lang='en_US')
-        carton = (order.package_code or order.reference) if single else self.tracking_number
+        # Code carton : saisi par l'agent (app mobile) ; jamais la reference PREP.
+        carton = order.package_code if single else self.tracking_number
+        # Consolidation : chaque colis a sa propre expedition, mais declare le
+        # nombre de colis (Skybills enfants) de la consolidation.
+        pieces = 1
+        if (order.order_type or '').upper() == 'CONSOLIDATION':
+            pieces = max(len(order._express_boxes()), 1)
         return {
             'pkgSn': self._express_pkg_sn() or False,
             'cartonSn': carton or False,
@@ -307,7 +448,7 @@ class SkyboxPreparationOrderLine(models.Model):
             'totalPrice': round(total_price, 2),
             'totalWeight': round(weight, 3),
             'quantity': quantity,
-            'numberOfPieces': 1,
+            'numberOfPieces': pieces,
             'currency': currency,
             'description': description,
         }
@@ -319,6 +460,10 @@ class SkyboxPreparationOrderLine(models.Model):
         self.ensure_one()
         if self.express_tracking_number:
             return True
+        if self.order_id._express_consolidated():
+            # Consolidation : une seule expedition (Skybill de la commande),
+            # chaque colis en est une piece avec le meme suivi.
+            return self.order_id._express_send_consolidated(self)
         # Expedition deja creee par une requete annulee / rejouee : on reprend
         # son suivi au lieu de renvoyer le meme Skybill (409 chez Express).
         known = self.env['skybox.express.log']._get(self.id)
@@ -333,70 +478,53 @@ class SkyboxPreparationOrderLine(models.Model):
                 'express_response': response_body,
             })
             return True
-        api_key = _express_param(self.env, 'api_key')
-        if not api_key:
+        if not _express_param(self.env, 'api_key'):
             return self._express_fail(
                 "Cle API Express manquante (Parametres > Transporteur Express).")
-        url = _express_param(self.env, 'url', DEFAULT_EXPRESS_URL).rstrip('/') + '/shipments/create'
-
         shipment = self._express_payload()
-        missing = [label for key, label in REQUIRED_FIELDS if not shipment.get(key)]
-        if missing:
-            return self._express_fail("Champs manquants : %s" % ", ".join(missing))
-        if len(str(shipment['pkgSn'])) > 50:
-            return self._express_fail("Skybill trop long pour Express (50 caracteres max).")
-        if not shipment.get('totalPrice') or shipment['totalPrice'] <= 0:
-            # Express refuse un prix nul ("totalPrice: must be greater than 0").
-            return self._express_fail(
-                "Valeur du colis %s manquante (prix des produits ou valeur "
-                "declaree du colis) : Express refuse un prix a 0."
-                % (self.tracking_number or ''))
-        # On retire les champs vides, mais pas les nombres a 0 : Express
-        # refuse totalPrice absent ("must not be null").
-        shipment = {k: v for k, v in shipment.items()
-                    if v is not False and v is not None and v != ''}
-        body = {'shipments': [shipment]}
-        request_body = json.dumps(body, indent=2, ensure_ascii=False)
+        error = _express_check_shipment(shipment, self.tracking_number or '')
+        if error:
+            return self._express_fail(error)
+        res = _express_post_shipment(self.env, shipment)
+        if not res['ok']:
+            return self._express_fail(res['message'], res['request_body'], res['response_body'])
+        self.env['skybox.express.log']._add(
+            self.id, shipment['pkgSn'], res['tracking'], res['request_body'], res['response_body'])
+        self.write({
+            'express_state': 'sent',
+            'express_tracking_number': res['tracking'],
+            'express_message': "Expedition creee : %s" % res['tracking'],
+            'express_date': fields.Datetime.now(),
+            'express_request': res['request_body'],
+            'express_response': res['response_body'],
+        })
+        return True
 
-        try:
-            resp = requests.post(
-                url, json=body, timeout=EXPRESS_TIMEOUT,
-                headers={'Content-Type': 'application/json', 'X-API-KEY': api_key})
-        except requests.RequestException as e:
-            _logger.warning("Express %s : %s", self.tracking_number, e)
-            return self._express_fail("Express injoignable : %s" % e, request_body)
-
-        response_body = resp.text[:20000]
-        try:
-            data = resp.json()
-        except ValueError:
-            data = {}
-        result = _express_result(data, shipment['pkgSn'])
-        tracking = result.get('trackingNumber')
-        if resp.ok and tracking and result.get('creationStatus') is not False:
-            self.env['skybox.express.log']._add(
-                self.id, shipment['pkgSn'], str(tracking), request_body, response_body)
-            self.write({
-                'express_state': 'sent',
-                'express_tracking_number': str(tracking),
-                'express_message': "Expedition creee : %s" % tracking,
-                'express_date': fields.Datetime.now(),
-                'express_request': request_body,
-                'express_response': response_body,
-            })
-            return True
-
-        message = (result.get('message') or result.get('error')
-                   or (data.get('message') if isinstance(data, dict) else None)
-                   or (data.get('error') if isinstance(data, dict) else None)
-                   or resp.text[:300] or resp.reason)
-        if resp.status_code == 409:
-            message = "Skybill %s deja cree chez Express (%s)" % (shipment['pkgSn'], message)
-        elif resp.status_code in (401, 403):
-            message = "Cle API Express refusee (HTTP %s) : %s" % (resp.status_code, message)
-        else:
-            message = "HTTP %s : %s" % (resp.status_code, message)
-        return self._express_fail(message, request_body, response_body)
+    def _express_fetch_label(self):
+        """Consolidation : l'etiquette de l'expedition (une page par piece)
+        est telechargee une fois ; chaque colis garde SA page (1/3, 2/3...)."""
+        self.ensure_one()
+        order = self.order_id
+        if not (self.express_tracking_number and order._express_consolidated()):
+            return super()._express_fetch_label()
+        if not order.express_shared_label:
+            pdf, message = _express_get_label(self.env, self.express_tracking_number)
+            if not pdf:
+                self.express_message = message
+                return False
+            order.sudo().express_shared_label = pdf
+        index, total = self._express_piece()
+        page = _pdf_page(order.express_shared_label, index - 1, total)
+        if page is None:
+            _logger.warning("Etiquette Express %s : %s page(s) attendue(s), PDF entier "
+                            "garde pour le colis %s", self.express_tracking_number,
+                            total, self.tracking_number)
+        self.write({
+            'express_label': page or order.express_shared_label,
+            'express_label_filename': 'etiquette_%s_%s-%s.pdf' % (
+                self.express_tracking_number, index, total),
+        })
+        return True
 
     def _express_box_info(self):
         """Colis dans la reponse de l'app (/skybox/api/pack)."""
@@ -405,6 +533,7 @@ class SkyboxPreparationOrderLine(models.Model):
         return {
             'parcel': self.tracking_number or None,
             'skybill': self._express_pkg_sn() or None,
+            'piece': self.express_piece_label or None,
             'state': self.express_state or None,
             'tracking_number': self.express_tracking_number or None,
             'message': self.express_message or None,
@@ -420,24 +549,29 @@ class SkyboxPreparationOrder(models.Model):
 
     # Adresse de livraison : complements demandes par Express.
     ship_to_email = fields.Char(string="Email")
-    ship_to_address2 = fields.Char(string="Complement d'adresse")
+    ship_to_address2 = fields.Char(string="Address line 2")
     ship_to_state = fields.Char(string="Region")
-    ship_to_zip = fields.Char(string="Code postal")
+    ship_to_zip = fields.Char(string="Postal code")
 
     # Resume des expeditions des colis (suivi de chaque colis, separes par
     # une virgule). Sur les anciens ordres : l'expedition unique de l'ordre.
     express_state = fields.Selection(tracking=True)
     express_tracking_number = fields.Char(tracking=True)
     express_pending = fields.Boolean(
-        string="Colis a envoyer a Express", compute='_compute_express_pending',
-        help="Au moins un colis de l'ordre n'a pas encore d'expedition Express.")
+        string="Parcels to send to Express", compute='_compute_express_pending',
+        help="At least one parcel of the order has no Express shipment yet.")
+
+    # Consolidation : une seule expedition Express (Skybill de la commande),
+    # chaque colis en est une piece (meme suivi, sa propre page d'etiquette).
+    express_shared_tracking = fields.Char(string="Express tracking (consolidation)",
+                                          readonly=True, copy=False, index=True)
+    express_shared_label = fields.Binary(string="Express label (all pieces)",
+                                         attachment=True, readonly=True, copy=False)
 
     express_legacy_multi = fields.Boolean(
-        string="Une seule etiquette pour plusieurs colis",
+        string="One label for several parcels",
         compute='_compute_express_pending',
-        help="Ancien envoi Express : une seule expedition pour plusieurs "
-             "colis. Interdit (une etiquette par colis) : annuler chez Express "
-             "puis refaire l'envoi par colis.")
+        help="Legacy Express shipment: one shipment for several parcels. Not allowed (one label per parcel): cancel it at Express, then resend per parcel.")
 
     @api.depends('express_tracking_number', 'line_ids.express_tracking_number',
                  'line_ids.pick_state', 'is_batch', 'is_group')
@@ -458,11 +592,7 @@ class SkyboxPreparationOrder(models.Model):
         d'un ancien envoi qui couvre plusieurs colis."""
         for order in self.filtered(lambda o: o._express_legacy_multi()):
             raise UserError(
-                "L'ordre %s a ete envoye a Express en UNE seule expedition (%s) "
-                "pour %s colis : son etiquette couvre plusieurs colis et ne "
-                "peut pas etre imprimee (une etiquette par colis). Annulez "
-                "cette expedition chez Express, puis cliquez \"Refaire l'envoi "
-                "Express par colis\" sur l'ordre."
+                _("Order %s was sent to Express as ONE single shipment (%s) for %s parcels: its label covers several parcels and cannot be printed (one label per parcel). Cancel this shipment at Express, then click \"Resend to Express per parcel\" on the order.")
                 % (order.name, order.express_tracking_number,
                    len(order._express_boxes())))
 
@@ -473,7 +603,7 @@ class SkyboxPreparationOrder(models.Model):
         packer)."""
         if not (self.env.user.has_group('skybox_custom.group_skybox_manager')
                 or self.env.user.has_group('skybox_custom.group_skybox_admin')):
-            raise UserError("Reserve aux managers / administrateurs Skybox.")
+            raise UserError(_("Reserved to Skybox managers / administrators."))
         for order in self.filtered(lambda o: o._express_legacy_multi()):
             old = order.express_tracking_number
             vals = {
@@ -501,6 +631,99 @@ class SkyboxPreparationOrder(models.Model):
     @api.model
     def _express_param(self, name, default=False):
         return _express_param(self.env, name, default)
+
+    # Une expedition par consolidation (Skybill parent, une piece par colis) :
+    # desactive - Express ne renvoie qu'UNE etiquette pour toutes les pieces.
+    # Chaque colis a donc sa propre expedition, son suivi et son etiquette.
+    EXPRESS_ONE_SHIPMENT_PER_CONSOLIDATION = False
+
+    def _express_consolidated(self):
+        """Commande de consolidation a plusieurs colis : une seule expedition
+        Express, une piece par colis (nouveaux envois seulement). Inactif
+        tant que EXPRESS_ONE_SHIPMENT_PER_CONSOLIDATION est faux."""
+        self.ensure_one()
+        if not self.EXPRESS_ONE_SHIPMENT_PER_CONSOLIDATION:
+            return False
+        if self.is_batch or self.is_group:
+            return False
+        if (self.order_type or '').upper() != 'CONSOLIDATION':
+            return False
+        boxes = self._express_boxes()
+        if len(boxes) <= 1:
+            return False
+        # Deja expedie colis par colis (avant cette regle) : on ne change pas.
+        sent = boxes.filtered('express_tracking_number')
+        if sent and not self.express_shared_tracking and len(set(sent.mapped('express_tracking_number'))) > 1:
+            return False
+        return True
+
+    def _express_consolidated_payload(self):
+        """Expedition de la consolidation : Skybill de la commande, une piece
+        par colis, totaux (poids, valeur, quantite) de tous les colis."""
+        self.ensure_one()
+        boxes = self._express_boxes()
+        payloads = [b._express_payload() for b in boxes]
+        shipment = dict(payloads[0])
+        descriptions = []
+        for p in payloads:
+            for desc in (p.get('description') or '').split(', '):
+                if desc and desc not in descriptions:
+                    descriptions.append(desc)
+        shipment.update({
+            'pkgSn': self.skybill_number or self.name,
+            'cartonSn': self.package_code or False,
+            'numberOfPieces': len(boxes),
+            'totalPrice': round(sum(p.get('totalPrice') or 0 for p in payloads), 2),
+            'totalWeight': round(sum(p.get('totalWeight') or 0 for p in payloads), 3),
+            'quantity': sum(p.get('quantity') or 0 for p in payloads) or len(boxes),
+            'description': ', '.join(descriptions)[:250] or shipment.get('description'),
+        })
+        return shipment
+
+    def _express_send_consolidated(self, line):
+        """Pose sur `line` le suivi de l'expedition de la consolidation ; la
+        cree chez Express au premier colis scanne. Retourne True si le colis
+        a son suivi."""
+        self.ensure_one()
+        Log = self.env['skybox.express.log']
+        order = self.sudo()
+        if not order.express_shared_tracking:
+            # Expedition deja creee par une requete annulee / rejouee.
+            known = Log._get(-order.id)
+            if known:
+                order.express_shared_tracking = known[0]
+            else:
+                if not _express_param(self.env, 'api_key'):
+                    return line._express_fail(
+                        "Cle API Express manquante (Parametres > Transporteur Express).")
+                shipment = order._express_consolidated_payload()
+                error = _express_check_shipment(shipment, order.name)
+                if error:
+                    return line._express_fail(error)
+                res = _express_post_shipment(self.env, shipment)
+                if not res['ok']:
+                    return line._express_fail(res['message'], res['request_body'],
+                                              res['response_body'])
+                # Journal a part (cle = -id de l'ordre) : jamais perdu.
+                Log._add(-order.id, shipment['pkgSn'], res['tracking'],
+                         res['request_body'], res['response_body'])
+                order.write({'express_shared_tracking': res['tracking'],
+                             'express_shared_label': False})
+                order.message_post(body="Expedition Express %s creee pour la consolidation "
+                                        "(%s pieces, Skybill %s)." % (
+                                            res['tracking'], shipment['numberOfPieces'],
+                                            shipment['pkgSn']))
+                line_vals = {'express_request': res['request_body'],
+                             'express_response': res['response_body']}
+                line.write(line_vals)
+        line.write({
+            'express_state': 'sent',
+            'express_tracking_number': order.express_shared_tracking,
+            'express_message': "Expedition creee : %s (piece %s)" % (
+                order.express_shared_tracking, line.express_piece_label),
+            'express_date': fields.Datetime.now(),
+        })
+        return True
 
     def _express_boxes(self):
         """Colis qui partent chez Express : un carton par colis, sans les
@@ -546,7 +769,11 @@ class SkyboxPreparationOrder(models.Model):
             done = boxes.filtered('express_tracking_number')
             failed = boxes.filtered(
                 lambda b: b.express_state == 'error' and not b.express_tracking_number)
-            trackings = ", ".join(done.mapped('express_tracking_number'))
+            codes = []
+            for t in done.mapped('express_tracking_number'):
+                if t not in codes:
+                    codes.append(t)
+            trackings = ", ".join(codes)
             messages = ["%s : %s" % (b.tracking_number or b.id, b.express_message)
                         for b in boxes if b.express_message]
             last = boxes.filtered('express_date').sorted('express_date')[-1:]
@@ -592,7 +819,7 @@ class SkyboxPreparationOrder(models.Model):
         if not shipment.express_tracking_number:
             return False
         recent = fields.Datetime.now() - timedelta(seconds=REPRINT_DELAY_SECONDS)
-        name = "Etiquette %s" % shipment.express_tracking_number
+        name = shipment._express_print_name()
         return bool(self.print_job_ids.filtered(
             lambda j: j.name == name and j.create_date >= recent
             and j.state != 'error'))
@@ -606,13 +833,11 @@ class SkyboxPreparationOrder(models.Model):
     def action_send_express(self):
         for order in self:
             if order.is_batch:
-                raise UserError("Un batch ne s'envoie pas a Express : "
-                                "envoyez l'ordre %s lui-meme." % order.name)
+                raise UserError(_("A batch is not sent to Express: send order %s itself.") % order.name)
             if order.is_group:
                 raise UserError(order._express_group_message())
             if order.state not in ('packed', 'ready', 'dispatched'):
-                raise UserError("L'ordre %s doit etre Packed avant l'envoi a "
-                                "Express." % order.name)
+                raise UserError(_("Order %s must be Packed before sending to Express.") % order.name)
         self._express_ship_and_print()
         return True
 
@@ -645,8 +870,6 @@ class SkyboxPreparationOrder(models.Model):
             and o._express_pending_boxes())
         refused = self.browse()
         for order in cartons:
-            if not order.package_code:
-                order.package_code = order.reference
             order._express_print_boxes(order._send_express())
             if order._express_pending_boxes():
                 refused |= order
@@ -684,9 +907,9 @@ class SkyboxPreparationOrder(models.Model):
     def _express_group_message(self):
         self.ensure_one()
         kids = self.child_ids.filtered(lambda c: c.state != 'cancelled')
-        return ("%s est une commande groupee : chaque colis part chez Express "
-                "avec son propre Skybill. Scannez / emballez : %s"
-                % (self.name, ", ".join(k.skybill_number or k.name for k in kids)))
+        return _("%s is a grouped order: each parcel goes to Express with its "
+                 "own Skybill. Scan / pack: %s") % (
+            self.name, ", ".join(k.skybill_number or k.name for k in kids))
 
     # ------------------------------------------------------------------
     # Emballage depuis l'app (packer)
@@ -723,7 +946,7 @@ class SkyboxPreparationOrder(models.Model):
             raise UserError(self._express_group_message())
         self._check_open()
         if self.state in ('new', 'picking'):
-            raise UserError("L'ordre %s n'est pas encore picke." % self.name)
+            raise UserError(_("Order %s is not picked yet.") % self.name)
         if self._express_legacy_sent():
             # Ancien ordre deja envoye en un seul carton : meme etiquette
             # reimprimee (jamais de nouvelle expedition) - seulement si elle
@@ -734,14 +957,11 @@ class SkyboxPreparationOrder(models.Model):
             return True, Line
         box = self._express_box_for(code)
         if box and box.pick_state == 'MISSING':
-            raise UserError("Le colis %s est manquant : il ne part pas chez "
-                            "Express." % box.tracking_number)
+            raise UserError(_("Parcel %s is missing: it is not sent to Express.") % box.tracking_number)
         if not self._express_boxes():
-            raise UserError("L'ordre %s n'a aucun colis a expedier." % self.name)
+            raise UserError(_("Order %s has no parcel to ship.") % self.name)
         if carton_code and not self.express_tracking_number:
             self.package_code = carton_code
-        if not self.package_code:
-            self.package_code = self.reference
         # Colis scanne ; sinon les colis pas encore envoyes ; tous envoyes :
         # tous les colis (reimpression).
         boxes = (box or self._express_pending_boxes()

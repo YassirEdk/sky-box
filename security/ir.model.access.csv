@@ -56,3 +56,15 @@ access_skybox_api_lock_admin,skybox.api.lock.admin,model_skybox_api_lock,base.gr
 access_skybox_express_log_admin,skybox.express.log.admin,model_skybox_express_log,base.group_system,1,0,0,0
 access_skybox_express_log_manager,skybox.express.log.manager,model_skybox_express_log,group_skybox_manager,1,0,0,0
 access_skybox_batch_bag_wizard,skybox.batch.bag.wizard,model_skybox_batch_bag_wizard,base.group_user,1,1,1,1
+access_skybox_shiplik_log_user,skybox.shiplik.log.user,model_skybox_shiplik_log,base.group_user,1,0,0,0
+access_skybox_shiplik_log_admin,skybox.shiplik.log.admin,model_skybox_shiplik_log,group_skybox_admin,1,1,1,1
+access_skybox_shiplik_change_request_user,skybox.shiplik.change.request.user,model_skybox_shiplik_change_request,base.group_user,1,0,0,0
+access_skybox_shiplik_change_request_manager,skybox.shiplik.change.request.manager,model_skybox_shiplik_change_request,group_skybox_manager,1,1,1,0
+access_skybox_shiplik_change_request_admin,skybox.shiplik.change.request.admin,model_skybox_shiplik_change_request,group_skybox_admin,1,1,1,1
+access_skybox_prep_board_user,skybox.prep.board.user,model_skybox_prep_board,base.group_user,1,0,0,0
+access_skybox_expedition_carton_user,skybox.expedition.carton.user,model_skybox_expedition_carton,base.group_user,1,1,1,0
+access_skybox_expedition_carton_admin,skybox.expedition.carton.admin,model_skybox_expedition_carton,group_skybox_admin,1,1,1,1
+access_skybox_reception_user,skybox.reception.user,model_skybox_reception,base.group_user,1,1,1,0
+access_skybox_reception_admin,skybox.reception.admin,model_skybox_reception,group_skybox_admin,1,1,1,1
+access_skybox_carton_bag_user,skybox.carton.bag.user,model_skybox_carton_bag,base.group_user,1,1,1,0
+access_skybox_carton_bag_admin,skybox.carton.bag.admin,model_skybox_carton_bag,group_skybox_admin,1,1,1,1

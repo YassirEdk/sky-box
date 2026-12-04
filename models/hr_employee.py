@@ -7,6 +7,6 @@ class HrEmployee(models.Model):
 
     warehouse_id = fields.Many2one(
         comodel_name='stock.warehouse',
-        string="Entrepot",
-        help="Entrepot auquel cet employe est affecte.",
+        string="Warehouse",
+        help="Warehouse this employee is assigned to.",
     )

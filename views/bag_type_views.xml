@@ -5,13 +5,13 @@
         <field name="name">skybox.bag.type.list</field>
         <field name="model">skybox.bag.type</field>
         <field name="arch" type="xml">
-            <list string="Types de bag" editable="bottom">
+            <list string="Bag types" editable="bottom">
                 <header>
                     <button name="action_skybox_reset_bags" type="object"
-                            string="Reinitialiser les bags (3 par type)"
+                            string="Reset bags (3 per type)"
                             icon="fa-refresh" class="btn-danger" display="always"
                             groups="skybox_custom.group_skybox_admin"
-                            confirm="Supprimer TOUS les bags (sauf ceux encore utilises : ouverts, avec des colis ou du stock) puis creer 3 bags par type actif (CODE-01, CODE-02, CODE-03) ? Les liens vers les bags supprimes (receptions, prealertes, colis, historique) seront vides. Action irreversible."/>
+                            confirm="Delete ALL bags (except those still in use: open, with parcels or stock) then create 3 bags per active type (CODE-01, CODE-02, CODE-03)? Links to deleted bags (receptions, pre-alerts, parcels, history) will be emptied. Irreversible action."/>
                 </header>
                 <field name="sequence" widget="handle"/>
                 <field name="name"/>
@@ -27,7 +27,7 @@
         <field name="name">skybox.bag.type.form</field>
         <field name="model">skybox.bag.type</field>
         <field name="arch" type="xml">
-            <form string="Type de bag">
+            <form string="Bag type">
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_view_bags" type="object"
@@ -37,7 +37,7 @@
                     </div>
                     <div class="oe_title">
                         <label for="name"/>
-                        <h1><field name="name" placeholder="ex. Petit, Grand, Fragile..."/></h1>
+                        <h1><field name="name" placeholder="e.g. Small, Large, Fragile..."/></h1>
                     </div>
                     <group>
                         <group>
@@ -47,7 +47,7 @@
                     </group>
                     <group string="Description">
                         <field name="description" nolabel="1"
-                               placeholder="A quoi sert ce type de bag ?"/>
+                               placeholder="What is this bag type used for?"/>
                     </group>
                 </sheet>
             </form>
@@ -55,18 +55,17 @@
     </record>
 
     <record id="action_skybox_bag_type" model="ir.actions.act_window">
-        <field name="name">Types de bag</field>
+        <field name="name">Bag types</field>
         <field name="res_model">skybox.bag.type</field>
         <field name="view_mode">list,form</field>
         <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">Creez votre premier type de bag</p>
-            <p>Definissez les types de bags (ex. Petit, Grand, Fragile) que vous
-               pourrez ensuite affecter a chaque bag.</p>
+            <p class="o_view_nocontent_smiling_face">Create your first bag type</p>
+            <p>Define the bag types (e.g. Small, Large, Fragile) that you can then assign to each bag.</p>
         </field>
     </record>
 
     <menuitem id="menu_skybox_bag_type"
-              name="Types de bag"
+              name="Bag types"
               parent="menu_skybox_configuration"
               action="action_skybox_bag_type"
               sequence="5"/>

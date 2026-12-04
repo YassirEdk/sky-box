@@ -7,9 +7,13 @@ from odoo.http import request
 
 _logger = logging.getLogger(__name__)
 
-# Rangs des roles Skybox (les groupes s'impliquent : admin > manager > agent
-# > picker > packer). Chaque route exige un rang minimum.
-ROLE_RANK = {'packer': 0, 'picker': 1, 'agent': 2, 'manager': 3, 'admin': 4}
+# Roles Skybox : cases a cocher independantes sur l'utilisateur (un
+# utilisateur peut en avoir plusieurs). Admin implique tous les autres.
+# Ordre : du plus haut au plus bas (le premier = "role" principal renvoye a
+# l'app pour compatibilite).
+ROLES = ('admin', 'manager', 'agent', 'picker', 'packer')
+# Roles qui ont acces a toutes les routes de l'app.
+ALL_ACCESS_ROLES = ('admin', 'manager')
 
 
 def _to_id(value):
@@ -29,20 +33,33 @@ def _lock(env, *parts):
 
 class SkyboxLoginController(http.Controller):
 
+    def _user_roles(self, user):
+        """Roles Skybox coches sur l'utilisateur, du plus haut au plus bas
+        (ex: ['agent', 'packer'])."""
+        groups = user.sudo().groups_id
+        roles = []
+        for role in ROLES:
+            grp = request.env.ref('skybox_custom.group_skybox_%s' % role,
+                                  raise_if_not_found=False)
+            if grp and grp in groups:
+                roles.append(role)
+        return roles
+
     def _user_role(self, user):
-        """Retourne le role Skybox de l'utilisateur : admin, manager, agent, picker, packer."""
-        env = request.env
-        for xmlid, role in (
-            ('skybox_custom.group_skybox_admin', 'admin'),
-            ('skybox_custom.group_skybox_manager', 'manager'),
-            ('skybox_custom.group_skybox_agent', 'agent'),
-            ('skybox_custom.group_skybox_picker', 'picker'),
-            ('skybox_custom.group_skybox_packer', 'packer'),
-        ):
-            grp = env.ref(xmlid, raise_if_not_found=False)
-            if grp and user in grp.sudo().users:
-                return role
-        return None
+        """Role principal (le plus haut coche) : garde pour compatibilite
+        avec l'app, qui lisait un seul role."""
+        roles = self._user_roles(user)
+        return roles[0] if roles else None
+
+    @staticmethod
+    def _role_allowed(roles, required):
+        """La route qui exige `required` est-elle permise avec ces roles ?
+        'any' : n'importe quel role Skybox. Admin / Manager : tout."""
+        if not roles:
+            return False
+        if required == 'any' or any(r in roles for r in ALL_ACCESS_ROLES):
+            return True
+        return required in roles
 
     def _bearer_token(self, kwargs):
         """Recupere le jeton depuis l'en-tete Authorization ou le corps."""
@@ -124,9 +141,11 @@ class SkyboxLoginController(http.Controller):
         token = request.env['skybox.access.token']._issue(user, key_rec)
         request.env['skybox.login.log']._log(
             user, 'login', 'mobile', note="Connexion depuis l'app")
-        role = self._user_role(user)
-        if role == 'picker':
-            request.env['skybox.preparation.order'].sudo()._picker_login(user)
+        roles = self._user_roles(user)
+        Order = request.env['skybox.preparation.order'].sudo()
+        if Order._cycle_member(user):
+            # Picker ou Admin : entre dans le cycle d'affectation des batches.
+            Order._picker_login(user)
         return {
             'success': True,
             'access_token': token.token,
@@ -135,7 +154,8 @@ class SkyboxLoginController(http.Controller):
             'name': user.name,
             'login': user.login,
             'email': user.email or None,
-            'role': role,
+            'role': roles[0] if roles else None,
+            'roles': roles,
         }
 
     @http.route('/skybox/api/me', type='json', auth='public',
@@ -158,6 +178,7 @@ class SkyboxLoginController(http.Controller):
             'login': user.login,
             'email': user.email or None,
             'role': self._user_role(user),
+            'roles': self._user_roles(user),
             'expiry': fields.Datetime.to_string(token.expiry),
         }
 
@@ -172,28 +193,32 @@ class SkyboxLoginController(http.Controller):
             rec.write({'active': False, 'last_used': fields.Datetime.now()})
             request.env['skybox.login.log']._log(
                 rec.user_id, 'logout', 'mobile', note="Deconnexion depuis l'app")
-            if self._user_role(rec.user_id) == 'picker':
-                request.env['skybox.preparation.order'].sudo()._picker_logout(
-                    rec.user_id)
+            Order = request.env['skybox.preparation.order'].sudo()
+            if Order._cycle_member(rec.user_id):
+                Order._picker_logout(rec.user_id)
         return {'success': True}
 
     def _agent(self, kwargs, min_role='packer'):
         """Retourne (utilisateur du jeton, None) ou (None, erreur).
-        `min_role` : role minimum exige par la route (voir ROLE_RANK)."""
+        `min_role` : role exige par la route ('agent', 'picker', 'packer' ou
+        'any'), voir _role_allowed."""
         token = request.env['skybox.access.token']._validate(
             self._bearer_token(kwargs))
         if not token:
             return None, {'success': False, 'error': 'invalid_token'}
         user = token.user_id
-        role = self._user_role(user)
-        if not role or ROLE_RANK[role] < ROLE_RANK[min_role]:
+        if not self._role_allowed(self._user_roles(user), min_role):
             return None, {'success': False, 'error': 'access_denied'}
         return user, None
 
     def _agent_env(self, user):
         """Environnement "agent" : sudo pour les droits, mais env.user = agent
-        (createur des enregistrements + agent dans l'historique)."""
-        return request.env(user=user.id, su=True)
+        (createur des enregistrements + agent dans l'historique).
+        Langue fixee en francais : les messages renvoyes a l'app mobile
+        (erreurs, libelles de statut) restent en francais quelle que soit la
+        langue d'Odoo."""
+        return request.env(user=user.id, su=True,
+                           context=dict(request.env.context, lang='fr_FR'))
 
     def _find_bag(self, env, kwargs):
         """Bag (obligatoire) par id ("bag_id") ou par nom ("bag").
@@ -300,13 +325,21 @@ class SkyboxLoginController(http.Controller):
         if not picking_type:
             return {'success': False, 'error': 'no_receipt_type'}
 
+        # Reference de reception du bag (WH/IN/00012) ; le colis prend
+        # WH/IN/00012-1, -2, -3... Verrou : deux scans simultanes dans le
+        # meme bag ne prennent jamais le meme numero.
+        reception = bag._skybox_current_reception(picking_type)
+        _lock(env, 'skybox.reception', reception.id)
         vals = {
+            'name': reception._next_parcel_name(),
             'picking_type_id': picking_type.id,
             'location_id': (picking_type.default_location_src_id.id
                             or env.ref('stock.stock_location_suppliers').id),
             'location_dest_id': picking_type.default_location_dest_id.id,
             'tracking_number': tracking_number,
             'bag': bag.id,
+            # Reference commune a tous les colis recus dans ce bag.
+            'skybox_reception_id': reception.id,
             'notes': kwargs.get('notes') or False,
             'company_id': picking_type.company_id.id,
         }
@@ -320,6 +353,9 @@ class SkyboxLoginController(http.Controller):
             'success': True,
             'picking_id': picking.id,
             'reference': picking.name,
+            'reception': picking.skybox_reception_id.name,
+            'reception_id': picking.skybox_reception_id.id,
+            'reception_count': picking.skybox_reception_id.parcel_count,
             'tracking_number': picking.tracking_number,
             'bag': bag.name,
             'bag_id': bag.id,
@@ -394,11 +430,9 @@ class SkyboxLoginController(http.Controller):
 
         En-tete: Authorization: Bearer <access_token>
         Corps JSON attendu: {"bag": "BAG001"} ou {"bag_id": 1}
-        Le bag doit etre ferme ; deja ouvert par le meme agent : accepte
-        (reprise apres coupure), par un autre agent : "bag_already_open".
-        Bag ferme par un autre agent : "bag_closed_by_other" (seul l'agent
-        qui l'a ferme le rouvre ; bag neuf ou referme par le backoffice
-        apres traitement : tout agent).
+        Tous les agents peuvent utiliser tous les bags : un bag deja ouvert
+        (par n'importe quel agent) est repris ("already_open") ; un bag ferme,
+        quel que soit l'agent qui l'a ferme, peut etre rouvert.
         Un agent n'a qu'un bag ouvert a la fois : "agent_has_open_bag"
         (+ "open_bag") tant qu'il n'a pas ferme l'autre.
         Succes : "parcels" = colis deja recus dans le bag (format /bags).
@@ -416,17 +450,12 @@ class SkyboxLoginController(http.Controller):
         if bag.skybox_open_state == 'processing':
             return dict(bag._skybox_state_dict(), success=False,
                         error='bag_in_processing')
+        # Tous les agents peuvent utiliser tous les bags : un bag deja ouvert
+        # (par n'importe quel agent) est repris tel quel ; un bag ferme par un
+        # autre agent peut etre rouvert.
         if bag.skybox_open_state == 'open':
-            if bag.skybox_opened_by != user:
-                return dict(bag._skybox_state_dict(), success=False,
-                            error='bag_already_open')
             return dict(bag._skybox_state_dict(), success=True,
                         already_open=True, parcels=bag._skybox_parcels())
-        # Bag ferme par un agent en reception : seul cet agent le rouvre
-        # (le backoffice Skybox l'ouvre pour le traitement via /skybox/bag/scan).
-        if bag.skybox_closed_by and bag.skybox_closed_by != user:
-            return dict(bag._skybox_state_dict(), success=False,
-                        error='bag_closed_by_other')
         # Un agent n'a qu'un bag ouvert a la fois : fermer l'autre d'abord
         # (verrou par agent : deux ouvertures simultanees de 2 bags differents).
         _lock(env, 'skybox.bag_open', user.id)
@@ -437,7 +466,7 @@ class SkyboxLoginController(http.Controller):
                         open_bag=other.name, open_bag_id=other.id,
                         open_bag_opened_at=fields.Datetime.to_string(
                             other.skybox_opened_at) or None)
-        bag._skybox_open()
+        bag._skybox_open(self._receipt_picking_type(user))
         return dict(bag._skybox_state_dict(), success=True, already_open=False,
                     parcels=bag._skybox_parcels())
 
@@ -541,14 +570,16 @@ class SkyboxLoginController(http.Controller):
         if error:
             return error
 
-        pickings = env['stock.picking'].search([
-            ('picking_type_code', '=', 'incoming'),
-            ('bag', '=', bag.id),
-            ('skybox_status', 'in', ('receipt', 'processed')),
-            ('tracking_number', '=ilike', tracking_number),
-        ])
+        Picking = env['stock.picking']
+        base = [('picking_type_code', '=', 'incoming'),
+                ('tracking_number', '=ilike', tracking_number),
+                ('state', '!=', 'cancel')]
+        # Aucune restriction : colis du bag en priorite, sinon le colis du
+        # meme tracking ou qu'il soit (autre bag, deja stocke...).
+        pickings = Picking.search(base + [('bag', '=', bag.id)]) \
+            or Picking.search(base, order='id desc', limit=1)
         if not pickings:
-            return {'success': False, 'error': 'order_not_in_bag'}
+            return {'success': False, 'error': 'parcel_not_found'}
 
         pickings.write({
             'location_dest_id': location.id,
@@ -753,6 +784,7 @@ class SkyboxLoginController(http.Controller):
         'suite_number': 'suite_number',
         'order': 'name',
         'client': 'partner_id.name',
+        'express_tracking_number': 'express_tracking',
     }
     TRACK_PHASES = {
         'prealerte': "Prealerte", 'reception': "Recu",
@@ -773,19 +805,26 @@ class SkyboxLoginController(http.Controller):
         ou par champ (combinables) :
             {"skybill": "SB-2026-...", "tracking_number": "MED555",
              "suite_number": "SUITE-...", "order": "PO-2026-...",
-             "client": "abdo"}
+             "client": "abdo", "express_tracking_number": "3023650251439"}
         Options : "limit" (defaut 50, max 200).
         Recherche partielle, sans tenir compte des majuscules.
         """
-        user, error = self._agent(kwargs)
+        user, error = self._agent(kwargs, 'any')
         if error:
             return error
         env = self._agent_env(user)
         domain = []
         criteria = {}
-        # Pas les batches (vagues de picking internes) : seulement les ordres
-        # Skybox, colis, receptions et prealertes.
-        domain = ['|', ('order_id', '=', False), ('order_id.is_batch', '=', False)]
+        # Batches (vagues de picking) : seulement quand on cherche le batch
+        # lui-meme (q / order = son nom) ; sinon ordres Skybox, colis,
+        # receptions et prealertes (pas de doublon colis/batch).
+        batch_name = ((kwargs.get('q') or kwargs.get('search') or kwargs.get('order')
+                       or '').strip())
+        if batch_name:
+            domain = ['|', '|', ('order_id', '=', False), ('order_id.is_batch', '=', False),
+                      '&', ('order_id.is_batch', '=', True), ('name', 'ilike', batch_name)]
+        else:
+            domain = ['|', ('order_id', '=', False), ('order_id.is_batch', '=', False)]
         query = (kwargs.get('q') or kwargs.get('search') or '').strip()
         if query:
             criteria['q'] = query
@@ -833,6 +872,9 @@ class SkyboxLoginController(http.Controller):
             'client': row.partner_id.name or None,
             'suite_number': row.suite_number or None,
             'skybill': row.skybill or None,
+            'express_tracking': row.express_tracking or None,
+            'picker': row.agent_id.name or None,
+            'packed_by': row.packed_by or None,
             'status': row.status or None,
             'state': row.state or None,
             'location': row.location or None,
@@ -845,6 +887,7 @@ class SkyboxLoginController(http.Controller):
         }
         order = row.order_id
         if order:
+            data['is_batch'] = order.is_batch
             lines = order.line_ids
             if order.is_group:
                 lines = order.child_ids.filtered(
@@ -855,9 +898,95 @@ class SkyboxLoginController(http.Controller):
                 parcels=[{
                     'tracking_number': line.tracking_number or None,
                     'skybill': line.skybill_number or line.parcel_id.skybill_number or None,
+                    'order': (line.source_order_id or line.order_id).name,
+                    'piece': (line.source_line_id or line).express_piece_label or None,
                     'pick_state': line.pick_state or None,
                     'place': line.current_place or None,
                     'weight': line.weight,
-                    'express_tracking_number': line.express_tracking_number or None,
+                    # Ligne de batch : le suivi est sur le colis de l'ordre Skybox.
+                    'express_tracking_number': (line.source_line_id or line).express_tracking_display or None,
+                    'packed': bool(line.batch_left) if order.is_batch else None,
                 } for line in lines])
         return data
+
+    # ------------------------------------------------------------------
+    # Put away : chargement d'un bag PUTAWAY, puis rangement (/store)
+    # ------------------------------------------------------------------
+    def _putaway_bag(self, env, kwargs):
+        """(bag, None) ou (None, erreur). Tout type de bag est accepte
+        (PUTAWAY, PROCESSING...), pour tous les agents."""
+        return self._find_bag(env, kwargs)
+
+    def _putaway_content(self, bag):
+        """Tous les colis du bag (Receipt ou Processed), sans aucun filtre."""
+        parcels = bag._skybox_bag_contents()
+        return {'bag': bag.name, 'bag_id': bag.id, 'count': len(parcels), 'parcels': parcels}
+
+    @http.route('/skybox/api/putaway', type='json', auth='public',
+                methods=['POST'], csrf=False)
+    def api_putaway(self, **kwargs):
+        """Contenu d'un bag de put away (colis traites a ranger).
+        Corps : {"bag": "PUTAWAY-01"}."""
+        user, error = self._agent(kwargs, 'agent')
+        if error:
+            return error
+        bag, error = self._putaway_bag(self._agent_env(user), kwargs)
+        if error:
+            return error
+        return dict(self._putaway_content(bag), success=True)
+
+    @http.route('/skybox/api/putaway/load', type='json', auth='public',
+                methods=['POST'], csrf=False)
+    def api_putaway_load(self, **kwargs):
+        """Met un colis traite par Skybox dans un bag de put away (avant de le
+        ranger). Corps : {"bag": "PUTAWAY-01", "tracking_number": "MED555"}.
+        Le colis quitte son bag (processing...) ; Skybox est prevenu
+        (mouvement BAG_TRANSFER) ; historique de la reception. Ensuite :
+        /skybox/api/store avec ce bag pour le ranger dans son emplacement."""
+        user, error = self._agent(kwargs, 'agent')
+        if error:
+            return error
+        env = self._agent_env(user)
+        bag, error = self._putaway_bag(env, kwargs)
+        if error:
+            return error
+        tracking = (kwargs.get('tracking_number') or kwargs.get('code') or '').strip()
+        if not tracking:
+            return {'success': False, 'error': 'missing_tracking_number'}
+        # Double scan : la seconde requete attend la premiere puis voit le
+        # colis deja charge (sans erreur, sans 2e mouvement).
+        _lock(env, 'skybox.putaway', tracking.lower())
+        picking = env['stock.picking'].search([
+            ('picking_type_code', '=', 'incoming'),
+            ('tracking_number', '=ilike', tracking),
+            ('state', '!=', 'cancel'),
+        ], order='id desc', limit=1)
+        if not picking:
+            return dict(self._putaway_content(bag), success=False,
+                        error='parcel_not_found', tracking_number=tracking)
+        # Aucune restriction : tout colis (Receipt, Processed, Stored...) peut
+        # etre charge. Un colis deja stocke revient dans le bag (a re-ranger).
+        if picking.skybox_status not in ('receipt', 'processed'):
+            parcel_rec = env['skybox.parcel'].search(
+                [('tracking_number', '=ilike', tracking)], limit=1)
+            picking.skybox_status = (
+                'processed' if parcel_rec.result == 'PROCESSED' else 'receipt')
+        source = picking.bag
+        if source != bag:
+            parcel = env['skybox.parcel'].search(
+                [('tracking_number', '=ilike', tracking)], order='id desc', limit=1)
+            if parcel:
+                # Bag de destination change a la main : BAG_TRANSFER vers
+                # Skybox + reception deplacee + historique (skybox.parcel).
+                parcel.destination_bag_id = bag
+            if picking.bag != bag:
+                picking.bag = bag
+                picking._log_history('moved', bag=bag, note="Put away : bag %s -> %s" % (
+                    source.name or '-', bag.name))
+        env.flush_all()
+        return dict(self._putaway_content(bag), success=True,
+                    loaded={'tracking_number': picking.tracking_number,
+                            'reference': picking.name,
+                            'client': picking.client_id.name or None,
+                            'from_bag': source.name or None,
+                            'already_in_bag': source == bag})

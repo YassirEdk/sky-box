@@ -10,18 +10,18 @@ _logger = logging.getLogger(__name__)
 
 class SkyboxBagType(models.Model):
     _name = 'skybox.bag.type'
-    _description = "Type de bag"
+    _description = "Bag type"
     _order = 'sequence, name'
 
-    name = fields.Char(string="Nom", required=True)
+    name = fields.Char(string="Name", required=True)
     code = fields.Char(string="Code")
     description = fields.Text(string="Description")
     sequence = fields.Integer(string="Sequence", default=10)
-    active = fields.Boolean(string="Actif", default=True)
+    active = fields.Boolean(string="Active", default=True)
     bag_count = fields.Integer(string="Bags", compute='_compute_bag_count')
 
     _sql_constraints = [
-        ('name_uniq', 'unique(name)', "Ce type de bag existe deja."),
+        ('name_uniq', 'unique(name)', "This bag type already exists."),
     ]
 
     def _compute_bag_count(self):

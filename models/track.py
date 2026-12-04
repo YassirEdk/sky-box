@@ -29,30 +29,36 @@ class SkyboxTrack(models.Model):
 
     kind = fields.Selection(
         selection=[
-            ('prealerte', "1. Prealerte"),
-            ('reception', "2. Recu"),
-            ('parcel', "3. Traite"),
-            ('order', "4. En preparation"),
+            ('prealerte', "1. Pre-alert"),
+            ('reception', "2. Received"),
+            ('parcel', "3. Processed"),
+            ('order', "4. In preparation"),
         ],
         string="Phase", readonly=True,
-        help="Prealerte (pas encore recu) -> Recu a l'entrepot -> Traite par "
-             "Skybox -> En preparation -> (Expedie, dans Past orders).")
-    progress = fields.Integer(string="Avancement", readonly=True)
+        help="Pre-alert (not received yet) -> Received at the warehouse -> Processed by Skybox -> In preparation -> (Shipped, in Past orders).")
+    progress = fields.Integer(string="Progress", readonly=True)
     name = fields.Char(string="Reference", readonly=True)
     tracking_numbers = fields.Char(string="Tracking", readonly=True)
-    partner_id = fields.Many2one('res.partner', string="Client", readonly=True)
+    partner_id = fields.Many2one('res.partner', string="Customer", readonly=True)
     suite_number = fields.Char(string="Suite", readonly=True)
     skybill = fields.Char(string="Skybill", readonly=True)
-    status = fields.Char(string="Statut", readonly=True)
-    state = fields.Char(string="Code statut", readonly=True)
-    location = fields.Char(string="Emplacement / bag", readonly=True)
-    parcel_count = fields.Integer(string="Colis", readonly=True)
+    express_tracking = fields.Char(
+        string="Express tracking", readonly=True,
+        help="Express tracking number(s) of the order (one per parcel).")
+    agent_id = fields.Many2one('res.users', string="Picker", readonly=True,
+                               help="Picker of the order / batch.")
+    packed_by = fields.Char(string="Packed by", readonly=True,
+                            help="Packers who printed the Express labels.")
+    status = fields.Char(string="Status", readonly=True)
+    state = fields.Char(string="Status code", readonly=True)
+    location = fields.Char(string="Location / bag", readonly=True)
+    parcel_count = fields.Integer(string="Parcels", readonly=True)
     date = fields.Datetime(string="Date", readonly=True)
-    search_text = fields.Char(string="Recherche", readonly=True)
-    order_id = fields.Many2one('skybox.preparation.order', string="Ordre", readonly=True)
-    parcel_id = fields.Many2one('skybox.parcel', string="Colis traite", readonly=True)
+    search_text = fields.Char(string="Search", readonly=True)
+    order_id = fields.Many2one('skybox.preparation.order', string="Order", readonly=True)
+    parcel_id = fields.Many2one('skybox.parcel', string="Processed parcel", readonly=True)
     picking_id = fields.Many2one('stock.picking', string="Reception", readonly=True)
-    prealerte_id = fields.Many2one('skybox.prealerte', string="Prealerte", readonly=True)
+    prealerte_id = fields.Many2one('skybox.prealerte', string="Pre-alert", readonly=True)
 
     def init(self):
         tools.drop_view_if_exists(self.env.cr, self._table)
@@ -93,7 +99,27 @@ class SkyboxTrack(models.Model):
                      WHERE l.order_id = o.id) AS tracking_numbers,
                    o.partner_id AS partner_id,
                    o.suite_number AS suite_number,
-                   o.skybill_number AS skybill,
+                   CASE WHEN o.is_batch
+                        THEN (SELECT string_agg(l.skybill_number, ', ' ORDER BY l.id)
+                                FROM skybox_preparation_order_line l
+                               WHERE l.order_id = o.id)
+                        ELSE o.skybill_number END AS skybill,
+                   CASE WHEN o.is_batch
+                        THEN (SELECT string_agg(coalesce(sl.express_tracking_number, so.express_tracking_number), ', ' ORDER BY bl.id)
+                                     FROM skybox_preparation_order_line bl
+                                     LEFT JOIN skybox_preparation_order_line sl ON sl.id = bl.source_line_id
+                                     LEFT JOIN skybox_preparation_order so ON so.id = bl.source_order_id
+                                    WHERE bl.order_id = o.id)
+                        ELSE o.express_tracking_number END AS express_tracking,
+                   o.agent_id AS agent_id,
+                   (SELECT string_agg(DISTINCT pp.name, ', ')
+                      FROM skybox_print_job j
+                      JOIN res_users pu ON pu.id = j.requested_by
+                      JOIN res_partner pp ON pp.id = pu.partner_id
+                     WHERE j.order_id = o.id
+                        OR j.order_id IN (SELECT bl.source_order_id
+                                            FROM skybox_preparation_order_line bl
+                                           WHERE bl.order_id = o.id)) AS packed_by,
                    CASE o.state
                         WHEN 'new' THEN 'Nouveau'
                         WHEN 'picking' THEN 'Picking'
@@ -109,12 +135,18 @@ class SkyboxTrack(models.Model):
                      WHERE l.order_id = o.id) AS parcel_count,
                    coalesce(o.requested_at, o.create_date) AS date,
                    concat_ws(' ', o.name, o.reference, o.suite_number,
+                             o.express_tracking_number,
                              o.skybill_number, o.ship_to_name, rp.name,
                              (SELECT string_agg(concat_ws(' ', c.name, c.skybill_number), ' ')
                                 FROM skybox_preparation_order c WHERE c.parent_id = o.id),
-                             (SELECT string_agg(l.tracking_number, ' ')
+                             (SELECT string_agg(concat_ws(' ', l.tracking_number, l.skybill_number,
+                                                          l.express_tracking_number), ' ')
                                 FROM skybox_preparation_order_line l
-                               WHERE l.order_id = o.id)) AS search_text,
+                               WHERE l.order_id = o.id),
+                             (SELECT string_agg(sl.express_tracking_number, ' ')
+                                FROM skybox_preparation_order_line bl
+                                JOIN skybox_preparation_order_line sl ON sl.id = bl.source_line_id
+                               WHERE bl.order_id = o.id)) AS search_text,
                    o.id AS order_id,
                    NULL::integer AS parcel_id,
                    NULL::integer AS picking_id,
@@ -128,7 +160,7 @@ class SkyboxTrack(models.Model):
 
             -- 2. Colis traites (pas dans un ordre en cours, pas expedies)
             SELECT p.id * 10 + 2, 'parcel', 60, p.tracking_number, p.tracking_number,
-                   p.partner_id, p.suite_number, p.skybill_number,
+                   p.partner_id, p.suite_number, p.skybill_number, NULL, NULL, NULL,
                    concat_ws(' - ', 'Colis traite', nullif(p.result, '')),
                    'parcel',
                    r.place,
@@ -147,7 +179,7 @@ class SkyboxTrack(models.Model):
 
             -- 3. Receptions (pas encore traitees par Skybox)
             SELECT r.id * 10 + 3, 'reception', 40, r.name, r.tracking_number,
-                   r.client_id, r.suite_number, NULL,
+                   r.client_id, r.suite_number, NULL, NULL, NULL, NULL,
                    CASE r.skybox_status
                         WHEN 'receipt' THEN 'Reception - Receipt'
                         WHEN 'stored' THEN 'Reception - Stored'
@@ -169,7 +201,7 @@ class SkyboxTrack(models.Model):
 
             -- 4. Prealertes seules (colis pas encore recu)
             SELECT pr.id * 10 + 4, 'prealerte', 20, pr.name, pr.tracking_number,
-                   pr.partner_id, pr.suite_number, pr.skybill,
+                   pr.partner_id, pr.suite_number, pr.skybill, NULL, NULL, NULL,
                    'Prealerte - colis pas encore recu',
                    'prealerte',
                    NULL,

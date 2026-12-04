@@ -7,31 +7,34 @@ from odoo import api, fields, models
 
 class SkyboxAccessToken(models.Model):
     _name = 'skybox.access.token'
-    _description = "Jeton d'acces (app mobile)"
+    _description = "Access token (mobile app)"
     _order = 'id desc'
 
-    # Duree de vie glissante du jeton (prolongee a chaque utilisation).
-    TTL_MINUTES = 5
+    # Duree de vie glissante du jeton (prolongee a chaque utilisation) :
+    # 12 h sans appel -> expire. (Le picker reste "connecte" pour
+    # l'affectation des ordres seulement s'il a appele l'API depuis moins de
+    # PICKER_IDLE_MINUTES, voir preparation_order.py.)
+    TTL_MINUTES = 12 * 60
     # Prolongation ecrite au plus une fois par intervalle (voir _validate).
     TOUCH_SECONDS = 30
 
     token = fields.Char(
-        string="Jeton", required=True, index=True, copy=False, readonly=True,
+        string="Token", required=True, index=True, copy=False, readonly=True,
     )
     user_id = fields.Many2one(
-        comodel_name='res.users', string="Utilisateur",
+        comodel_name='res.users', string="User",
         required=True, ondelete='cascade', index=True,
     )
     api_key_id = fields.Many2one(
-        comodel_name='skybox.api.key', string="Cle Login",
+        comodel_name='skybox.api.key', string="Login key",
         ondelete='set null',
     )
     expiry = fields.Datetime(string="Expiration", required=True)
-    last_used = fields.Datetime(string="Derniere utilisation")
-    active = fields.Boolean(string="Actif", default=True)
+    last_used = fields.Datetime(string="Last used")
+    active = fields.Boolean(string="Active", default=True)
 
     _sql_constraints = [
-        ('token_uniq', 'unique(token)', "Le jeton doit etre unique."),
+        ('token_uniq', 'unique(token)', "The token must be unique."),
     ]
 
     @api.model
@@ -75,8 +78,8 @@ class SkyboxAccessToken(models.Model):
         Log = self.env['skybox.login.log'].sudo()
         for token in expired:
             Log._log(token.user_id, 'logout', 'mobile',
-                     note="Session expiree (inactif depuis plus de %s minutes)"
-                          % self.TTL_MINUTES, date=token.expiry)
+                     note="Session expiree (inactive depuis plus de %s h)"
+                          % (self.TTL_MINUTES // 60), date=token.expiry)
         expired.write({'active': False})
         # Menage des verrous API (meme cron, toutes les minutes).
         self.env['skybox.api.lock'].sudo()._gc()

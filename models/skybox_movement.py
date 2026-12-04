@@ -29,14 +29,14 @@ BATCH_MAX = 500
 PERMANENT_HTTP_CODES = (400, 404, 409, 413, 422)
 
 MOVEMENT_TYPES = [
-    ('STORED', "Rangement en stock"),
-    ('BAG_TRANSFER', "Changement de sac"),
-    ('LOCATION_TRANSFER', "Changement d'emplacement"),
+    ('STORED', "Putaway in stock"),
+    ('BAG_TRANSFER', "Bag change"),
+    ('LOCATION_TRANSFER', "Location change"),
     ('PICKING', "Picking"),
-    ('PACKING', "Emballage"),
-    ('STAGING', "Attente au quai"),
-    ('DISPATCH', "Sortie de l'entrepot"),
-    ('RETURN_TO_STORAGE', "Retour en stock"),
+    ('PACKING', "Packing"),
+    ('STAGING', "Waiting at the dock"),
+    ('DISPATCH', "Warehouse exit"),
+    ('RETURN_TO_STORAGE', "Back to stock"),
     ('EXCEPTION', "Exception"),
 ]
 POSITION_KEYS = ('bagCode', 'zoneCode', 'aisleCode', 'rackCode', 'locationCode')
@@ -62,52 +62,52 @@ def _dump(data):
 
 class SkyboxMovement(models.Model):
     _name = 'skybox.movement'
-    _description = "Mouvement d'entrepot (Odoo -> Skybox)"
+    _description = "Warehouse movement (Odoo -> Skybox)"
     _order = 'id desc'
     _rec_name = 'movement_ref'
 
     movement_ref = fields.Char(string="movementId", readonly=True, index=True, copy=False)
-    tracking_number = fields.Char(string="Colis", index=True)
-    bag_code = fields.Char(string="Sac entier",
-                           help="Deplacement d'un sac entier (sans colis).")
+    tracking_number = fields.Char(string="Parcels", index=True)
+    bag_code = fields.Char(string="Whole bag",
+                           help="Move of a whole bag (no parcel).")
     movement_type = fields.Selection(MOVEMENT_TYPES, string="Type", required=True)
-    warehouse_code = fields.Char(string="Code entrepot")
-    from_json = fields.Text(string="Depart (from)")
-    to_json = fields.Text(string="Arrivee (to)", required=True)
-    from_display = fields.Char(string="Depart", compute='_compute_display')
-    to_display = fields.Char(string="Arrivee", compute='_compute_display')
-    occurred_at = fields.Datetime(string="Date du mouvement", required=True,
+    warehouse_code = fields.Char(string="Warehouse code")
+    from_json = fields.Text(string="Departure (from)")
+    to_json = fields.Text(string="Arrival (to)", required=True)
+    from_display = fields.Char(string="Departure", compute='_compute_display')
+    to_display = fields.Char(string="Arrival", compute='_compute_display')
+    occurred_at = fields.Datetime(string="Movement date", required=True,
                                   default=fields.Datetime.now)
     sequence_number = fields.Integer(string="Sequence")
-    user_id = fields.Many2one(comodel_name='res.users', string="Operateur",
+    user_id = fields.Many2one(comodel_name='res.users', string="Operator",
                               default=lambda self: self.env.user)
-    reason_code = fields.Char(string="Code raison")
-    partner_reference = fields.Char(string="Reference Odoo")
+    reason_code = fields.Char(string="Reason code")
+    partner_reference = fields.Char(string="Odoo reference")
     notes = fields.Char(string="Notes")
     picking_id = fields.Many2one(comodel_name='stock.picking', string="Reception",
                                  ondelete='set null')
     preparation_order_id = fields.Many2one(
-        comodel_name='skybox.preparation.order', string="Ordre de preparation",
+        comodel_name='skybox.preparation.order', string="Preparation order",
         ondelete='set null')
 
     state = fields.Selection(
         selection=[
-            ('pending', "A envoyer"),
-            ('sent', "Envoye"),
-            ('refused', "Refuse"),
+            ('pending', "To send"),
+            ('sent', "Sent"),
+            ('refused', "Refused"),
         ],
-        string="Statut", default='pending', required=True, index=True)
-    duplicate = fields.Boolean(string="Deja recu par Skybox")
-    applied_to_position = fields.Boolean(string="Position mise a jour")
-    warnings = fields.Char(string="Avertissements")
-    error_code = fields.Char(string="Code erreur")
-    message = fields.Char(string="Reponse Skybox")
-    attempts = fields.Integer(string="Tentatives")
-    sent_at = fields.Datetime(string="Envoye le")
+        string="Status", default='pending', required=True, index=True)
+    duplicate = fields.Boolean(string="Already received by Skybox")
+    applied_to_position = fields.Boolean(string="Position updated")
+    warnings = fields.Char(string="Warnings")
+    error_code = fields.Char(string="Error code")
+    message = fields.Char(string="Skybox response")
+    attempts = fields.Integer(string="Attempts")
+    sent_at = fields.Datetime(string="Sent on")
     # Journal du dernier envoi (affiche sur la fiche du mouvement).
-    request_json = fields.Text(string="Requete envoyee", readonly=True)
-    response_code = fields.Integer(string="Code HTTP", readonly=True)
-    response_json = fields.Text(string="Reponse Skybox (brute)", readonly=True)
+    request_json = fields.Text(string="Request sent", readonly=True)
+    response_code = fields.Integer(string="HTTP code", readonly=True)
+    response_json = fields.Text(string="Skybox response (raw)", readonly=True)
 
     @api.depends('from_json', 'to_json')
     def _compute_display(self):

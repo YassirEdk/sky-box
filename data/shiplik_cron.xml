@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- noupdate : la mise a jour du module ne reecrit jamais un cron
+         existant (sinon conflit "This cron task is currently being
+         executed" quand il tourne pendant la mise a jour). -->
+    <data noupdate="1">
+        <record id="cron_skybox_shiplik_send" model="ir.cron">
+            <field name="name">Skybox: pousser trackings Express et cartons au backoffice</field>
+            <field name="model_id" ref="model_skybox_shiplik_log"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_send()</field>
+            <field name="interval_number">5</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>
