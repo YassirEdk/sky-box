@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/readme/banner-skybox.svg" alt="Skybox pour Odoo 18 — de la réception à l'expédition" width="100%" />
+<img src="docs/readme/skybox-banner.svg" alt="Skybox pour Odoo 18 — de la réception à l'expédition" width="100%" />
 
 <br />
 
