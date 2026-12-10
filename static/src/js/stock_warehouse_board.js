@@ -35,6 +35,7 @@ import {
     createStockBoard,
     formatShortAge,
     itemIsVisible,
+    serverNow,
     stockAgeLevel,
     summarizeZone,
     zoneCode,
@@ -434,7 +435,7 @@ export class SkyboxStockKanbanRenderer extends KanbanRenderer {
     tick() {
         const board = this.board;
         const nowMs = Date.now();
-        board.now = DateTime.utc();
+        board.now = serverNow();
         for (const [id, mark] of Object.entries(board.marks)) {
             if (mark.until <= nowMs) {
                 delete board.marks[id];

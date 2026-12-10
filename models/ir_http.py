@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import time
+
 import pytz
 
 from odoo import fields, models
@@ -25,6 +27,9 @@ class IrHttp(models.AbstractModel):
         # si celle du navigateur est perimee (ex. Maroc encore a +1).
         offset = int(now.astimezone(tz).utcoffset().total_seconds() // 60)
         result['skybox_tz'] = {'name': name, 'offset': offset}
+        # Heure du serveur (ms depuis 1970, UTC) : les compteurs du menu Stock
+        # se calent dessus, meme si l'horloge du PC est fausse.
+        result['skybox_server_now'] = int(time.time() * 1000)
         if result.get('user_context'):
             # Regroupements par jour, filtres "aujourd'hui"... a la meme heure.
             result['user_context']['tz'] = name

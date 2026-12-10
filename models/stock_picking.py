@@ -57,6 +57,19 @@ class StockPicking(models.Model):
         string="History", compute='_compute_history_count',
     )
 
+    @api.depends('picking_type_id', 'partner_id')
+    def _compute_location_id(self):
+        """Odoo recalcule les emplacements d'une reception quand son
+        partenaire change (ex. client ajoute par un PARCEL_UPDATED Skybox) :
+        un colis deja range (Stored) repartirait en WH/Input. Ses
+        emplacements actuels sont donc gardes."""
+        stored = self.filtered(
+            lambda p: p.skybox_status == 'stored' and p.location_dest_id)
+        kept = {p.id: (p.location_id, p.location_dest_id) for p in stored}
+        super()._compute_location_id()
+        for picking in stored:
+            picking.location_id, picking.location_dest_id = kept[picking.id]
+
     @api.depends('history_ids')
     def _compute_history_count(self):
         for picking in self:

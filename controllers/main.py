@@ -574,12 +574,30 @@ class SkyboxLoginController(http.Controller):
         base = [('picking_type_code', '=', 'incoming'),
                 ('tracking_number', '=ilike', tracking_number),
                 ('state', '!=', 'cancel')]
-        # Aucune restriction : colis du bag en priorite, sinon le colis du
-        # meme tracking ou qu'il soit (autre bag, deja stocke...).
-        pickings = Picking.search(base + [('bag', '=', bag.id)]) \
-            or Picking.search(base, order='id desc', limit=1)
+        # Le colis doit etre dans le bag scanne : sinon l'app est prevenue
+        # (avec l'endroit ou il se trouve vraiment).
+        pickings = Picking.search(base + [('bag', '=', bag.id)])
         if not pickings:
-            return {'success': False, 'error': 'parcel_not_found'}
+            other = Picking.search(base, order='id desc', limit=1)
+            if not other:
+                return {'success': False, 'error': 'parcel_not_found',
+                        'tracking_number': tracking_number,
+                        'message': "Colis %s introuvable." % tracking_number}
+            stored = other.skybox_status == 'stored'
+            return {
+                'success': False,
+                'error': 'parcel_not_in_bag',
+                'tracking_number': other.tracking_number,
+                'bag': bag.name,
+                'current_bag': other.bag.name or None,
+                'current_location': other.location_dest_id.complete_name
+                if stored else None,
+                'message': "Le colis %s n'est pas dans le bag %s%s." % (
+                    other.tracking_number, bag.name,
+                    " (il est dans le bag %s)" % other.bag.name if other.bag
+                    else " (déjà stocké dans %s)" % other.location_dest_id.complete_name
+                    if stored else ""),
+            }
 
         pickings.write({
             'location_dest_id': location.id,

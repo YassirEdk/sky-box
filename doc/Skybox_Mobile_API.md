@@ -38,7 +38,7 @@ Errors possible on **every** endpoint:
 | error | meaning | what the app does |
 |---|---|---|
 | `invalid_token` | token missing, expired or revoked | go back to login |
-| `access_denied` | the user's role is too low for this endpoint | show "not allowed" |
+| `access_denied` | the user's roles do not open this endpoint (see Roles) | show "not allowed" (do not log out) |
 
 ### Roles
 Roles are **checkboxes** on the Odoo user (Settings → Users → Skybox): a user can have several roles.
@@ -83,7 +83,7 @@ Result:
 ```
 Errors: `invalid_api_key`, `missing_credentials`, `invalid_credentials`, `too_many_attempts` (+ `retry_after` seconds).
 
-Pickers and admins enter the **order assignment loop** at login.
+Users with **Picker** ticked (Admin includes Picker) enter the **order assignment loop** at login.
 
 ### `POST /skybox/api/me`
 Body `{}` → the user of the token.
@@ -107,6 +107,7 @@ Body: `{"bag": "BAG001"}`
  "reception": "WH/IN/00011", "reception_id": 5, "parcels": [ ... ]}
 ```
 `exists: false` → the bag is not in Odoo (bags are created in Odoo only).
+This endpoint takes the bag **name** only (`bag_id` is not read). Error: `missing_bag`.
 
 ### `POST /skybox/api/bag/open`
 Body: `{"bag": "BAG001"}`
@@ -131,11 +132,12 @@ Body:
  "agent": "Agent 1", "warehouse": "WH", "date": "2026-12-02 09:15:00"}
 ```
 `reception_count` = parcels already in this reception → show it as the counter.
-Errors: `missing_tracking_number`, `bag_closed` (open it first), `already_received` (+ `reference`), `no_receipt_type`.
+Errors: `missing_tracking_number`, `bag_not_found`, `bag_closed` (open it first), `already_received` (+ `picking_id`, `reference`), `no_receipt_type`.
 
 ### `POST /skybox/api/bag/close`
 Body: `{"bag": "BAG001"}` → `{"success": true, "state": "closed", ...}`.
 Only a closed bag can be processed by Skybox. The reception reference is closed with it.
+Already closed → `success: true, already_closed: true`. Errors: `bag_not_found`, `bag_in_processing`.
 
 **After reception (in Odoo, not mobile):** the office matches each tracking with its backoffice prealerte (button *Match Prealertes* / hourly automatic run).
 
@@ -187,13 +189,25 @@ Answer:
 ```
 - Each parcel has its own `success`: `true` → remove it from the list (or tick it).
 - The parcel becomes **Stored**; Skybox receives a STORED movement (from the bag to the location).
-- A parcel not found in the scanned bag is looked up by its tracking anywhere, so a parcel in the wrong bag can still be stored.
-- Per-parcel errors: `parcel_not_found`, `location_not_found`, `missing_tracking_number`.
+- The parcel **must be in the scanned bag**. Otherwise it is refused with `parcel_not_in_bag`:
+  ```json
+  {"success": false, "error": "parcel_not_in_bag", "tracking_number": "MED555",
+   "bag": "PROCESSING-01", "current_bag": "PROCESSING-02", "current_location": null,
+   "message": "Le colis MED555 n'est pas dans le bag PROCESSING-01 (il est dans le bag PROCESSING-02)."}
+  ```
+  `current_bag` / `current_location` say where the parcel really is (location only if already stored). Show `message` to the agent.
+- Per-parcel errors: `parcel_not_in_bag`, `parcel_not_found`, `location_not_found`, `missing_tracking_number`.
+- Tip: the app can warn right at the parcel scan by checking the tracking against the list from 3.1, before asking for the location.
 
 When the list is empty, scan the next bag.
 
 ### 3.3 `POST /skybox/api/bags` — bags waiting to be stored
 Body `{}` (or `{"bag": "…"}`) → bags containing parcels not stored yet (useful to show "what is left to put away").
+```json
+{"success": true, "count": 2, "parcels": 5,
+ "bags": [{"bag": "PROCESSING-01", "bag_id": 12, "state": "closed", "count": 3, "parcels": [ ... ]}]}
+```
+`count` = number of bags, `parcels` (top level) = total parcels left.
 
 > `/skybox/api/putaway/load` (loading parcels into a putaway bag) is **no longer used** by the app.
 
@@ -203,7 +217,12 @@ Body `{}` (or `{"bag": "…"}`) → bags containing parcels not stored yet (usef
 
 ### `POST /skybox/api/transfer/check` — verify (no write)
 Body: `{"tracking_number": "…", "from_location": "Zone A2"}`
-Errors: `parcel_not_found`, `parcel_not_stored`, `from_location_not_found`, `wrong_from_location` (+ the real location).
+`from_location` (or `from_location_id`) is **required** here.
+```json
+{"success": true, "tracking_number": "…", "location": "WH/Stock/Zone A2", "location_id": 18,
+ "picking_id": 45, "reference": "WH/IN/00012-1", "client": "…"}
+```
+Errors: `missing_from_location`, `missing_tracking_number`, `parcel_not_found`, `parcel_not_stored` (+ `status`), `from_location_not_found`, `wrong_from_location` (+ `scanned_location`, `current_location`).
 
 ### `POST /skybox/api/transfer`
 Body:
@@ -211,6 +230,8 @@ Body:
 {"parcels": [{"tracking_number": "…", "location": "Zone B1", "from_location": "Zone A2"}]}
 ```
 Only **Stored** parcels. Skybox receives a LOCATION_TRANSFER movement.
+Answer: `count`, `transferred`, `failed` and one result per parcel in `parcels` (`from_location`, `location`, …).
+Per-parcel errors: the ones of `/transfer/check` + `location_not_found` (new location), `same_location`.
 
 ---
 
@@ -225,8 +246,9 @@ Body `{}` or `{"state": "new"}`. This call is also the **heartbeat** that keeps 
 
 ```json
 {"success": true, "count": 1, "orders": [{
-  "order_id": 12, "name": "PO-0012", "state": "new",
-  "total_parcels": 3, "picked_parcels": 0, "cancel_requested": false,
+  "order_id": 12, "order": "PO-0012", "reference": "…", "skybill_number": "…", "state": "new",
+  "state_label": "Nouveau", "client": "…", "suite_number": "…",
+  "total_parcels": 3, "picked_parcels": 0, "total_weight": 3.6, "cancel_requested": false,
   "next_steps": ["picking", "picked", "packed", "ready"],
   "ship_to": {"name": "…", "phone": "…", "address": "…", "city": "…", "country": "…"},
   "lines": [{
@@ -249,14 +271,18 @@ Body `{}` or `{"state": "new"}`. This call is also the **heartbeat** that keeps 
 | `current_place` | where the parcel is **now**: bag code (`PROCESSING-01`) or bin full name (`WH/Stock/Zone A1`) |
 | `wh_location_id` | set **only** if the parcel is stored in a bin |
 | `wh_location` | bin full name if stored, otherwise the bag code |
-| `wh_bag` | bag the parcel is in (null if in a bin) |
-| `location`, `zone`, `aisle`, `rack` | position sent by Skybox (can be outdated) |
+| `wh_bag` | bag the parcel is in (usually null when it is in a bin) |
+| `location`, `zone`, `aisle`, `rack` | position sent by Skybox (can be outdated); `location` falls back to `current_place` |
+
+`order` is the **Skybox order number** to show; `order_id` is the id to send back. `state_label` is French (show it, but test `state`).
+For a **batch** (picking wave), `next_steps` only contains `picking` / `picked`.
 
 Rule: `wh_location_id` set → go to bin `wh_location`; otherwise → go to bag `wh_bag`.
 Bag codes are always sent in capitals, without any prefix.
 
 ### `POST /skybox/api/order` — one order
-Body `{"order_id": 12}` (or `{"order": "PO-0012"}`) → same format.
+Body `{"order_id": 12}` (or `{"order": "PO-0012"}`, the order number or its Odoo reference) → same format.
+Errors: `missing_order`, `order_not_found`, `not_your_order`.
 
 ### `POST /skybox/api/order/scan` — scan one parcel
 Body:
@@ -264,11 +290,11 @@ Body:
 {"order_id": 12, "tracking_number": "1Z999…", "pick_state": "PICKED", "bag": "PICKING-01"}
 ```
 - `pick_state`: `PICKED` | `MISSING` | `DAMAGED`.
-- `bag` (optional): the bag the picker puts the parcel in (any bag type). Without `bag`, the parcel stays in the bag it was taken from.
+- `bag` (optional): the bag the picker puts the parcel in (any bag type), used only for `PICKED` / `DAMAGED`. Without `bag`, the parcel stays in the bag it was taken from.
 - First scan: order New → Picking. All parcels scanned: order → **Picked** automatically.
 - Skybox receives a PICKING movement (from the real place to the PICKING zone).
 
-Errors: `parcel_not_in_order`, `order_not_in_picking`, `cancel_requested`, `invalid_pick_state`, `bag_not_found`, `bag_refused`.
+Errors: `order_not_found`, `not_your_order` (order assigned to another picker; managers/admins can scan any order), `missing_tracking_number`, `parcel_not_in_order`, `order_not_in_picking`, `cancel_requested`, `invalid_pick_state`, `bag_not_found`, `bag_refused`.
 
 ### `POST /skybox/api/order/step` — force a step
 Body:
@@ -277,6 +303,8 @@ Body:
  "parcels": [{"tracking_number": "…", "pick_state": "MISSING"}]}
 ```
 `step`: `picking` | `picked` | `packed` | `ready`. At `picked`, unscanned parcels become PICKED.
+Each order is processed alone: on error nothing changes on that order, the others continue. Answer: `count`, `done`, `failed`, `orders` (one result each).
+Errors: `missing_orders`, `order_not_found`, `not_your_order`, `invalid_step`, `invalid_parcels`, `step_not_allowed`, `step_refused` (+ `message`), `express_failed`, and the scan errors of the `parcels` list.
 Several orders: `{"orders": [{...}, {...}]}`.
 
 ---
@@ -291,7 +319,7 @@ Body: `{"bag": "PICKING-01"}`
               "order": "PO-0012", "client": "…", "order_state": "picked",
               "weight": 1.2, "sent": false, "tracking_number": null}]}
 ```
-Error: `bag_empty`.
+Errors: `bag_not_found`, `bag_empty`.
 
 ### `POST /skybox/api/pack` — pack one parcel
 Body:
@@ -300,7 +328,7 @@ Body:
 ```
 Creates the Express shipment and **prints its label on the packer's printer**.
 The order becomes Packed when all its parcels are sent.
-Errors: `parcel_not_in_bag`, `order_not_found`, `pack_refused`, `express_failed`.
+Errors: `missing_code`, `parcel_not_in_bag`, `order_not_found`, `pack_refused`, `express_failed`.
 
 ### Cartons
 | endpoint | body | effect |
@@ -309,7 +337,7 @@ Errors: `parcel_not_in_bag`, `order_not_found`, `pack_refused`, `express_failed`
 | `/skybox/api/carton` | `{"carton": "CTN-0001"}` | carton content |
 | `/skybox/api/carton/add` | `{"carton": "…", "code": "…"}` | add a **packed** parcel (carton created on first scan) |
 | `/skybox/api/carton/remove` | `{"carton": "…", "code": "…"}` | remove a parcel |
-| `/skybox/api/carton/close` | `{"carton": "…", "weight_kg": 12.4}` | close (weight > 0 required) and send to the backoffice |
+| `/skybox/api/carton/close` | `{"carton": "…"}` (optional `"weight_kg": 12.4`) | close and send to the backoffice; weight calculated if not sent (see 7.5) |
 | `/skybox/api/carton/reopen` | `{"carton": "…"}` | reopen |
 
 Carton answer:
@@ -341,6 +369,7 @@ Rules:
 - Closing a bag with unscanned parcels needs `"force": true` (they stay in the bag).
 - Closing the carton closes its open bag automatically.
 - The carton weight is **calculated** from the parcels' weights (send `weight_kg` only to override).
+- Every carton endpoint (except `/carton/new`) can answer `missing_carton_code`, `carton_not_found`, or `carton_refused` (+ `message`). Error answers also contain the carton state (`bags`, `current_bag`, `parcels`) when the carton exists.
 
 ### 7.1 `POST /skybox/api/carton/new`
 Body `{}`
@@ -424,6 +453,7 @@ or by field (combinable):
  "order": "…", "client": "…", "express_tracking_number": "…", "limit": 50}
 ```
 Partial match, case ignored, 2 characters minimum, `limit` default 50 (max 200).
+Errors: `missing_search`, `search_too_short`.
 ```json
 {"success": true, "count": 1, "total": 1, "results": [{
   "phase": "order", "phase_label": "…", "progress": 60,

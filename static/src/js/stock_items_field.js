@@ -14,10 +14,23 @@
  */
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
+import { session } from "@web/session";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 import { Component, onMounted, onWillUnmount, reactive, useState } from "@odoo/owl";
 
 const { DateTime } = luxon;
+
+// Ecart entre l'horloge du serveur et celle du PC (ms), mesure au chargement
+// de la page. Un PC a l'heure fausse (ex. fuseau mal regle) afficherait sinon
+// "0 secondes" (reception "dans le futur") ou une anciennete fausse.
+const CLOCK_OFFSET_MS = Number.isFinite(session.skybox_server_now)
+    ? session.skybox_server_now - Date.now()
+    : 0;
+
+/** Maintenant (UTC), a l'heure du serveur. */
+export function serverNow() {
+    return DateTime.utc().plus({ milliseconds: CLOCK_OFFSET_MS });
+}
 
 const UNITS = [
     ["years", "year", "years"],
@@ -69,7 +82,7 @@ export function stockAgeDays(receivedIso, now) {
         return 0;
     }
     const start = DateTime.fromISO(receivedIso, { zone: "utc" });
-    return start.isValid ? (now || DateTime.utc()).diff(start, "days").days : 0;
+    return start.isValid ? (now || serverNow()).diff(start, "days").days : 0;
 }
 
 export const AGE_LEVELS = ["fresh", "warn", "old"];
@@ -82,7 +95,7 @@ function stockAgeDiff(receivedIso, now) {
     if (!start.isValid) {
         return null;
     }
-    const end = (now || DateTime.utc()).setZone("utc");
+    const end = (now || serverNow()).setZone("utc");
     if (end <= start) {
         return {};
     }
@@ -137,7 +150,7 @@ export function stockAgeLevel(receivedIso, now, board) {
     }
     const { warnDays, oldDays } = ageLimits(board);
     const start = DateTime.fromISO(receivedIso, { zone: "utc" });
-    const days = (now || DateTime.utc()).diff(start, "days").days;
+    const days = (now || serverNow()).diff(start, "days").days;
     if (days >= oldDays) {
         return "old";
     }
@@ -165,7 +178,7 @@ export function itemIsVisible(item, board) {
 /** Etat partage du tableau (horloge, filtres, colis mis en evidence). */
 export function createStockBoard() {
     return reactive({
-        now: DateTime.utc(),
+        now: serverNow(),
         query: "",
         age: null, // null | "fresh" | "warn" | "old"
         marks: {}, // id du colis -> { kind: "new" | "moved", until: ms }
@@ -261,7 +274,7 @@ export class SkyboxZoneColumn extends Component {
             this.board = useState(createStockBoard());
             onMounted(() => {
                 this.timer = setInterval(() => {
-                    this.board.now = DateTime.utc();
+                    this.board.now = serverNow();
                 }, 1000);
             });
             onWillUnmount(() => clearInterval(this.timer));
