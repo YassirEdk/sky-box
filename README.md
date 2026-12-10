@@ -1,250 +1,317 @@
 <div align="center">
 
-# 📦 Skybox for Odoo
+<img src="docs/readme/banner.svg" alt="Skybox pour Odoo 18 — de la réception à l'expédition" width="100%" />
 
-**Warehouse integration between Odoo 18 and Skybox: reception, storage, picking, packing and shipping, driven by a mobile app.**
+<br />
 
-![Odoo](https://img.shields.io/badge/Odoo-18.0-714B67?style=for-the-badge&logo=odoo&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![License](https://img.shields.io/badge/License-LGPL--3-blue?style=for-the-badge)
-![Languages](https://img.shields.io/badge/UI-FR%20%7C%20EN-success?style=for-the-badge)
+<p>
+  <img src="https://img.shields.io/badge/Odoo-18.0-714B67?style=for-the-badge&logo=odoo&logoColor=white" alt="Odoo 18" />
+  <img src="https://img.shields.io/badge/Python-3.10+-2980B9?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/PostgreSQL-DB-2980B9?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/OWL-stock_board-2980B9?style=for-the-badge" alt="OWL" />
+  <img src="https://img.shields.io/badge/UI-FR_|_EN-DEB887?style=for-the-badge" alt="FR | EN" />
+  <img src="https://img.shields.io/badge/License-LGPL--3-555?style=for-the-badge" alt="LGPL-3" />
+</p>
 
-[Features](#-features) •
-[Process](#-the-process-from-a-to-z) •
-[Installation](#-installation) •
-[Configuration](#%EF%B8%8F-configuration) •
-[Mobile API](#-mobile-api) •
-[Project structure](#-project-structure)
+<p>
+  <b>L'intégration entrepôt entre Odoo 18 et Skybox, pilotée par une application mobile.</b><br />
+  <sub>Réception · rapprochement · rangement · picking · colisage · expédition · étiquettes · suivi</sub>
+</p>
+
+<p>
+  <a href="#-fonctionnalités">Fonctionnalités</a> &nbsp;·&nbsp;
+  <a href="#-le-processus">Processus</a> &nbsp;·&nbsp;
+  <a href="#️-tableau-de-stock">Stock</a> &nbsp;·&nbsp;
+  <a href="#️-architecture">Architecture</a> &nbsp;·&nbsp;
+  <a href="#-installation">Installation</a> &nbsp;·&nbsp;
+  <a href="#️-configuration">Configuration</a> &nbsp;·&nbsp;
+  <a href="#-api-mobile">API mobile</a> &nbsp;·&nbsp;
+  <a href="#-crédits">Crédits</a>
+</p>
 
 </div>
 
----
+<br />
 
-## ✨ Features
+## ✨ Fonctionnalités
 
-| | Feature | What it does |
-|---|---|---|
-| 📥 | **Reception** | Agents receive parcels into bags from the mobile app. Each bag opening gets one Odoo reference (`WH/IN/00012`), and each parcel a sub-number (`-1`, `-2`…). |
-| 🔗 | **Pre-alert matching** | Receptions are matched with backoffice pre-alerts (button or hourly cron). Unmatched ones can be turned into local pre-alerts. |
-| 🛰️ | **Skybox events** | Skybox pushes `PARCEL_PROCESSED`, `PARCEL_UPDATED`… to Odoo: skybill, weights, dimensions, customer, declared items. |
-| 🗄️ | **Put away** | Scan a bag, then store each parcel straight into a bin. Skybox is told about every movement. |
-| 🧺 | **Picking** | Preparation orders from Skybox are grouped into batches and given in turn to connected pickers. |
-| 📦 | **Carton packing** | Carton → bags → parcels. Each scan creates the Express shipment and prints its label. The carton weight is calculated automatically. |
-| 🚚 | **Shipping** | Cartons are pushed to the backoffice. Orders move to *Ready to ship*, then *Shipped*, then *Past orders*. |
-| 🖨️ | **Print agent** | A small Python agent on the packing PC prints labels silently (Windows, Linux, macOS). |
-| 🗺️ | **Live stock board** | Map / columns view of every location, with parcel age (recent, to watch, old) and alerts. |
-| 👥 | **Multi-role users** | Packer, Picker, Agent, Manager and Admin are checkboxes, so one user can hold several roles. |
-| 🌍 | **French / English** | The Odoo screens follow each user's language. The mobile API always answers in French. |
+<table>
+<tr>
+<td width="50%" valign="top"><p><b>📥 Réception</b><br /><sub>Les agents réceptionnent les colis dans des bags depuis l'app mobile. Chaque ouverture de bag reçoit une référence Odoo (<code>WH/IN/00012</code>), chaque colis un sous-numéro (<code>-1</code>, <code>-2</code>…).</sub></p><p><b>🔗 Rapprochement des prealertes</b><br /><sub>Les réceptions sont rapprochées des prealertes du backoffice (bouton ou cron horaire). Les réceptions sans correspondance peuvent devenir des prealertes locales.</sub></p><p><b>🛰️ Événements Skybox</b><br /><sub>Skybox pousse <code>PARCEL_PROCESSED</code>, <code>PARCEL_UPDATED</code>… vers Odoo : skybill, poids, dimensions, client, articles déclarés. Les événements refusés sont retraités automatiquement.</sub></p><p><b>🗄️ Rangement</b><br /><sub>On scanne un bag, puis on range chaque colis directement dans un emplacement. Les colis absents du bag scanné sont refusés, et Skybox est informé de chaque mouvement.</sub></p><p><b>🧺 Picking</b><br /><sub>Les ordres de préparation Skybox sont regroupés en batchs et distribués à tour de rôle aux pickers connectés, avec redistribution si un picker se déconnecte.</sub></p></td>
+<td width="50%" valign="top"><p><b>📦 Colisage en cartons</b><br /><sub>Carton → bags → colis. Chaque scan crée l'envoi Express et imprime son étiquette. Le poids du carton est calculé automatiquement.</sub></p><p><b>🚚 Expédition</b><br /><sub>Les cartons et trackings sont poussés au backoffice. Les ordres passent en <i>Ready to ship</i>, puis <i>Shipped</i>, puis <i>Past orders</i>.</sub></p><p><b>🖨️ Agent d'impression</b><br /><sub>Un petit agent Python sur le PC de colisage imprime les étiquettes en silence (Windows, Linux, macOS), avec alerte si l'agent s'arrête.</sub></p><p><b>🗺️ Tableau de stock en direct</b><br /><sub>Vue plan ou colonnes de chaque emplacement, avec l'ancienneté des colis (récent, à surveiller, ancien) et des alertes.</sub></p><p><b>👥 Rôles cumulables &amp; 🌍 FR / EN</b><br /><sub>Packer, Picker, Agent, Manager et Admin sont des cases à cocher. Les écrans Odoo suivent la langue de chaque utilisateur ; l'API mobile répond toujours en français.</sub></p></td>
+</tr>
+</table>
 
----
+<br />
 
-## 🔄 The process from A to Z
+## 🔄 Le processus
 
-```mermaid
-flowchart LR
-    A[📥 Reception<br/><sub>agent · mobile</sub>] --> B[🔗 Matching<br/><sub>Odoo office</sub>]
-    B --> C[🛰️ Skybox processing<br/><sub>events → Odoo</sub>]
-    C --> D[🗄️ Put away<br/><sub>agent · mobile</sub>]
-    D --> E[📋 Preparation order<br/><sub>Skybox → Odoo</sub>]
-    E --> F[🧺 Picking<br/><sub>picker · mobile</sub>]
-    F --> G[📦 Packing<br/><sub>packer · mobile</sub>]
-    G --> H[🚚 Shipping<br/><sub>Odoo office</sub>]
-```
+<img src="docs/readme/process.svg" alt="Le processus en 8 étapes : réception, rapprochement, traitement, rangement, ordre, picking, colisage, expédition" width="100%" />
 
-| Step | Who | How | Result |
-|---|---|---|---|
-| **1. Reception** | Agent | `/bag/open` → `/receive` × N → `/bag/close` | Parcels received under one `WH/IN` reference |
-| **2. Matching** | Office | *Match Prealertes* (or hourly cron) | `Matched` / `Not found` |
-| **3. Processing** | Skybox | `POST /skybox/events` | Parcel *Processed* (skybill, measures) |
-| **4. Put away** | Agent | `/putaway` (scan bag) → `/store` (parcel + bin) | Parcel *Stored*, STORED movement sent |
-| **5. Order** | Skybox | Preparation order → batch → next picker | Order *New* |
-| **6. Picking** | Picker | `/orders` → `/order/scan` × N | Order *Picked* |
-| **7. Packing** | Packer | `/carton/new` → bag open → scan × N → bag close → `/carton/close` | Express labels printed, order *Ready to ship* |
-| **8. Shipping** | Office | Carrier + tracking number | Order *Shipped* → *Past orders* |
+| Étape | Qui | Comment | Résultat |
+| --- | --- | --- | --- |
+| **1. Réception** | Agent | `/bag/open` → `/receive` × N → `/bag/close` | Colis réceptionnés sous une référence `WH/IN` |
+| **2. Rapprochement** | Bureau | *Match Prealertes* (ou cron horaire) | `Matched` / `Not found` |
+| **3. Traitement** | Skybox | `POST /skybox/events` | Colis *Processed* (skybill, mesures) |
+| **4. Rangement** | Agent | `/putaway` (scan du bag) → `/store` (colis + emplacement) | Colis *Stored*, mouvement STORED envoyé |
+| **5. Ordre** | Skybox | Ordre de préparation → batch → picker suivant | Ordre *New* |
+| **6. Picking** | Picker | `/orders` → `/order/scan` × N | Ordre *Picked* |
+| **7. Colisage** | Packer | `/carton/new` → ouverture du bag → scan × N → fermeture du bag → `/carton/close` | Étiquettes Express imprimées, ordre *Ready to ship* |
+| **8. Expédition** | Bureau | Transporteur + numéro de suivi | Ordre *Shipped* → *Past orders* |
 
-> 🔎 At any time, `/track` finds a parcel by skybill, tracking number, suite, order or customer.
+> 🔎 À tout moment, `/track` retrouve un colis par skybill, numéro de suivi, suite, ordre ou client.
 
----
+<br />
+
+## 🗺️ Tableau de stock
+
+<img src="docs/readme/stock-board.svg" alt="Tableau de stock en direct : colis par emplacement et par ancienneté" width="100%" />
+
+**Skybox → Stock** affiche chaque emplacement marqué *Show in Stock*, avec deux modes : **Plan** (une tuile par emplacement, groupées par rangée) et **Colonnes** (un kanban par emplacement). Le bandeau du haut donne les totaux, la répartition par ancienneté (cliquable pour filtrer), le colis le plus ancien et une recherche. Les colis arrivés ou déplacés depuis la dernière actualisation sont mis en évidence.
+
+| Seuil | Défaut | Réglage |
+| --- | :---: | --- |
+| 🟠 « À surveiller » | 7 jours | *Watch from (days)* |
+| 🔴 « Ancien » | 30 jours | *Old from (days)* |
+| 🔴 Badge d'alerte sur la zone | 25 jours | *Old parcels alert (days)* |
+
+<sub>Les âges sont calculés avec l'horloge du serveur, pas celle du navigateur.</sub>
+
+<br />
+
+## 🏗️ Architecture
+
+<img src="docs/readme/architecture.svg" alt="Architecture : application mobile, agent d'impression, Skybox, backoffice et API Express autour d'Odoo" width="100%" />
+
+<details>
+<summary><b>⏱️ Tâches planifiées</b></summary>
+
+<br />
+
+| Tâche | Fréquence |
+| --- | --- |
+| Redistribuer les ordres des pickers déconnectés | toutes les minutes |
+| Déconnecter les jetons mobiles expirés | toutes les minutes |
+| Vérifier si l'agent d'impression est arrêté | toutes les 2 minutes |
+| Pousser les trackings Express et les cartons au backoffice | toutes les 5 minutes |
+| Retraiter les événements refusés (bag ouvert, colis inconnu) | toutes les 10 minutes |
+| Rapprocher les réceptions et créer les prealertes | toutes les heures |
+
+</details>
+
+<br />
 
 ## 🚀 Installation
 
-### Requirements
-- **Odoo 18** (Community or Enterprise)
-- Odoo modules: `stock`, `hr`, `mail`
-
-### Steps
+> Prérequis : **Odoo 18** (Community ou Enterprise) avec les modules `stock`, `hr` et `mail`.
 
 ```bash
-# 1. Put the module in your addons path
-cd /path/to/odoo/addons
+# 1. Placer le module dans votre addons path
+cd /chemin/vers/odoo/addons
 git clone git@github.com:YassirEdk/sky-box.git skybox_custom
-
-# 2. Install it
-odoo -d <database> -i skybox_custom
-
-# 3. Upgrade after a pull
-odoo -d <database> -u skybox_custom
 ```
 
-> 🇫🇷 To get French screens: **Settings → Languages → add Français**, then set the user's language to Français.
+```bash
+# 2. L'installer
+odoo -d <base> -i skybox_custom
+```
 
----
+```bash
+# 3. Le mettre à jour après un pull
+odoo -d <base> -u skybox_custom
+```
+
+> [!NOTE]
+> Le dossier doit s'appeler **`skybox_custom`** : c'est le nom technique utilisé dans les assets du manifeste.
+
+Pour les écrans en français : **Paramètres → Langues → ajouter Français**, puis mettre la langue de l'utilisateur sur Français.
+
+<details>
+<summary><b>🛠️ Scripts de mise en place (<code>Setup/</code>)</b></summary>
+
+<br />
+
+`Setup/setup_inventory.sh` durcit la configuration Odoo, ouvre l'accès au réseau local (ufw) et lance `setup_inventory.py` dans `odoo shell`. Ce dernier active les emplacements et routes multi-étapes, puis crée l'entrepôt (réception en 2 étapes, livraison pick + ship par défaut). Il est idempotent. Adapter les paramètres en tête des deux fichiers avant de les lancer.
+
+</details>
+
+<br />
 
 ## ⚙️ Configuration
 
 <details>
-<summary><b>👥 Users and roles</b></summary>
+<summary><b>👥 Utilisateurs et rôles</b></summary>
 
-<br>
+<br />
 
-**Settings → Users → *Skybox* section.** Tick one or more roles:
+**Paramètres → Utilisateurs → section *Skybox*.** Cocher un ou plusieurs rôles :
 
-| Role | Opens in the mobile app |
-|---|---|
-| **Agent** | Reception, Put away, Transfer |
-| **Picker** | Picking (and joins the order assignment loop) |
-| **Packer** | Packing (cartons) |
-| **Manager** | Everything |
-| **Admin** | Everything (includes all the other roles) |
-
-</details>
-
-<details>
-<summary><b>🔑 API keys</b></summary>
-
-<br>
-
-**Skybox → Configuration → API management**
-
-| Type | Used by | Purpose |
-|---|---|---|
-| **Login** | Mobile app | Authenticates Odoo users on `/skybox/api/login` |
-| **My API** | Skybox | Sends events to `POST /skybox/events` (test with `GET /skybox/ping`) |
-| **External API** | Odoo | Calls the backoffice (pre-alert matching, cartons) |
+| Rôle | Ce qu'il ouvre dans l'app mobile |
+| --- | --- |
+| **Agent** | Réception, rangement, transfert |
+| **Picker** | Picking (et entre dans la boucle de distribution des ordres) |
+| **Packer** | Colisage (cartons) |
+| **Manager** | Tout |
+| **Admin** | Tout (inclut tous les autres rôles) |
 
 </details>
 
 <details>
-<summary><b>📍 Bags, locations and settings</b></summary>
+<summary><b>🔑 Clés API</b></summary>
 
-<br>
+<br />
 
-- **Bags** are created in Odoo (`BAG001`, `PROCESSING-01`, `PICKING-01`…), and every bag type is accepted everywhere.
-- **Locations**: give each bin a barcode and tick *Show in Stock* to see it on the stock board.
-- **Settings → Skybox**: warehouse code, Express API URL and key, sender address, batch size, picker reassignment delay, parcel age thresholds.
+**Skybox → Configuration → Gestion des API**
+
+| Type | Utilisée par | Rôle |
+| --- | --- | --- |
+| **Login** | App mobile | Authentifie les utilisateurs Odoo sur `/skybox/api/login` |
+| **My API** | Skybox | Envoie les événements sur `POST /skybox/events` (test : `GET /skybox/ping`) |
+| **External API** | Odoo | Appelle le backoffice (rapprochement des prealertes, cartons) |
 
 </details>
 
 <details>
-<summary><b>🖨️ Print agent</b></summary>
+<summary><b>📍 Bags, emplacements et réglages</b></summary>
 
-<br>
+<br />
 
-On the PC connected to the label printer (Python 3.8+, no dependencies):
+- Les **bags** sont créés dans Odoo (`BAG001`, `PROCESSING-01`, `PICKING-01`…) ; tous les types de bag sont acceptés partout.
+- **Emplacements** : donner un code-barres à chaque emplacement et cocher *Show in Stock* pour le voir sur le tableau de stock.
+- **Paramètres → Skybox** : code entrepôt, URL et clé de l'API Express, adresse de l'expéditeur, taille des batchs (10 colis par défaut), délai de réaffectation des pickers (60 min par défaut), seuils d'ancienneté.
+
+</details>
+
+<details>
+<summary><b>🖨️ Agent d'impression</b></summary>
+
+<br />
+
+Sur le PC relié à l'imprimante d'étiquettes (Python 3.8+, aucune dépendance) :
 
 ```bash
-# List the printers on this PC
+# Lister les imprimantes du PC
 python agent/skybox_print_agent.py --list-printers
-
-# Test without printing (saves the PDFs in a folder)
-python agent/skybox_print_agent.py --url https://<odoo-host> --token <printer token> --dry-run
-
-# Run it
-python agent/skybox_print_agent.py --url https://<odoo-host> --token <printer token> --printer "ZDesigner ZD420"
-
-# Windows: install as a service (auto start, restart, keeps the PC awake)
-python agent/skybox_print_agent.py --url https://<odoo-host> --token <printer token> --printer "ZDesigner ZD420" --install
 ```
 
-The printer token is on the printer form: **Skybox → Configuration → Printers**. On Windows, [SumatraPDF](https://www.sumatrapdfreader.org) must be installed.
+```bash
+# Tester sans imprimer (enregistre les PDF dans un dossier)
+python agent/skybox_print_agent.py --url https://<hote-odoo> --token <jeton imprimante> --dry-run
+```
+
+```bash
+# Lancer l'agent
+python agent/skybox_print_agent.py --url https://<hote-odoo> --token <jeton imprimante> --printer "ZDesigner ZD420"
+```
+
+```bash
+# Windows : installer comme service (démarrage auto, redémarrage, PC maintenu éveillé)
+python agent/skybox_print_agent.py --url https://<hote-odoo> --token <jeton imprimante> --printer "ZDesigner ZD420" --install
+```
+
+Le jeton se trouve sur la fiche de l'imprimante : **Skybox → Configuration → Imprimantes**. Sous Windows, [SumatraPDF](https://www.sumatrapdfreader.org) doit être installé.
 
 </details>
 
----
+<br />
 
-## 📱 Mobile API
+## 📱 API mobile
 
-All endpoints are **JSON-RPC `POST`** calls with a Bearer token:
+Tous les endpoints sont des appels **JSON-RPC `POST`** avec un jeton Bearer :
 
 ```http
-POST https://<odoo-host>/skybox/api/<endpoint>
+POST https://<hote-odoo>/skybox/api/<endpoint>
 Authorization: Bearer <access_token>
 Content-Type: application/json
 
 {"jsonrpc": "2.0", "params": { ... }}
 ```
 
-| Area | Endpoints | Role |
-|---|---|---|
+| Domaine | Endpoints | Rôle |
+| --- | --- | --- |
 | 🔐 Session | `login` · `me` · `logout` | – |
-| 📥 Reception | `bag_list` · `bag/open` · `receive` · `bag/close` | Agent |
-| 🗄️ Put away | `putaway` · `store` · `bags` | Agent |
-| ↔️ Transfer | `transfer/check` · `transfer` | Agent |
+| 📥 Réception | `bag_list` · `bag/open` · `receive` · `bag/close` | Agent |
+| 🗄️ Rangement | `putaway` · `store` · `bags` | Agent |
+| ↔️ Transfert | `transfer/check` · `transfer` | Agent |
 | 🧺 Picking | `orders` · `order` · `order/scan` · `order/step` | Picker |
-| 📦 Packing | `carton/new` · `carton/bag/open` · `carton/scan` · `carton/bag/close` · `carton/close` | Packer |
-| 🔎 Track | `track` | Any role |
+| 📦 Colisage | `carton/new` · `carton/bag/open` · `carton/scan` · `carton/bag/close` · `carton/close` | Packer |
+| 🔎 Suivi | `track` | Tous les rôles |
 
-📖 **Full reference with every body, answer and error code:** [`doc/Skybox_Mobile_API.md`](doc/Skybox_Mobile_API.md)
+📖 **Référence complète (corps, réponses, codes d'erreur) :** [`doc/Skybox_Mobile_API.md`](doc/Skybox_Mobile_API.md) · [PDF](doc/Skybox_Mobile_API.pdf)
+
+> [!IMPORTANT]
+> L'API répond toujours en français. Les applications doivent comparer les **codes** (`error`, `state`), jamais les textes.
 
 <details>
-<summary><b>Other endpoints (Skybox and print agent)</b></summary>
+<summary><b>Autres endpoints (Skybox et agent d'impression)</b></summary>
 
-<br>
+<br />
 
-| Endpoint | Caller | Purpose |
-|---|---|---|
-| `POST /skybox/events` | Skybox | Parcel and order events |
-| `GET /skybox/ping` | Skybox | Connectivity test |
-| `/skybox/print/jobs` | Print agent | Get labels to print, then confirm |
+| Endpoint | Appelant | Rôle |
+| --- | --- | --- |
+| `POST /skybox/events` | Skybox | Événements colis et ordres |
+| `GET /skybox/ping` | Skybox | Test de connexion |
+| `/skybox/print/jobs` | Agent d'impression | Récupérer les étiquettes à imprimer, puis confirmer |
 
 </details>
 
----
+<br />
 
-## 🗂️ Project structure
+## 🗂️ Structure du projet
+
+<details>
+<summary><b>📁 Arborescence</b></summary>
+
+<br />
 
 ```
 skybox_custom/
-├── 📄 __manifest__.py
-├── 🖨️ agent/            Print agent for the packing PC
-├── 🌐 controllers/      Mobile API, Skybox events, print agent routes
-├── 🧩 models/           Receptions, parcels, orders, cartons, Express, roles…
-├── 🖼️ views/            Odoo screens and menus
-├── 🗃️ data/             Sequences, crons, initial data
-├── 🔐 security/         Roles (groups) and access rights
-├── 🌍 i18n/             French translation (fr.po) and template (.pot)
-├── 🔁 migrations/       Upgrade scripts
-├── 🎨 static/           Stock board (OWL), styles
-├── 📚 doc/              Mobile API reference
-└── 🛠️ Setup/            Inventory setup scripts
+├── __manifest__.py
+├── agent/            # agent d'impression du PC de colisage
+├── controllers/      # API mobile, événements Skybox, routes de l'agent d'impression
+├── models/           # réceptions, colis, ordres, cartons, Express, rôles…
+├── views/            # écrans et menus Odoo
+├── data/             # séquences, crons, données initiales
+├── security/         # rôles (groupes) et droits d'accès
+├── i18n/             # traduction française (fr.po) et modèle (.pot)
+├── migrations/       # scripts de mise à jour
+├── static/           # tableau de stock (OWL), styles
+├── doc/              # référence de l'API mobile
+├── Setup/            # scripts de mise en place de l'inventaire
+└── docs/readme/      # visuels de ce README
 ```
 
----
+</details>
 
-## 🌍 Translations
+### 🌍 Traductions
 
-- Source texts are in **English**; the French is in [`i18n/fr.po`](i18n/fr.po).
-- The Odoo screens follow each user's language (Français → French, anything else → English).
-- The **mobile API always answers in French**. Apps should compare the codes (`error`, `state`), never the texts.
+- Les textes source sont en **anglais** ; le français est dans [`i18n/fr.po`](i18n/fr.po).
+- Les écrans Odoo suivent la langue de chaque utilisateur (Français → français, toute autre langue → anglais).
+- Après avoir modifié des textes dans le code, régénérer le modèle depuis Odoo (*Paramètres → Traductions → Exporter*) et mettre à jour `fr.po`.
 
-After changing texts in the code, regenerate the template from Odoo (*Settings → Translations → Export*) and update `fr.po`.
+<br />
 
----
+## 🛣️ Feuille de route
 
-## 🛣️ Roadmap
+- [x] Références de réception par ouverture de bag
+- [x] Rangement sans bag de rangement
+- [x] Colisage carton → bags → colis
+- [x] Utilisateurs multi-rôles
+- [x] Interface français / anglais
+- [ ] Impression des étiquettes de carton
+- [ ] Annulation de réception envoyée au backoffice
 
-- [x] Reception references per bag opening
-- [x] Put away without a putaway bag
-- [x] Carton → bags → parcels packing flow
-- [x] Multi-role users
-- [x] French / English interface
-- [ ] Carton label printing
-- [ ] Reception cancellation sent to the backoffice
+<br />
 
----
+## 👤 Crédits
 
 <div align="center">
 
-Made with ❤️ by **Yassir** · Odoo 18 · LGPL-3
+Conçu &amp; développé par<br />
+<a href="https://eddakhouche-prtfl.vercel.app/"><img src="https://img.shields.io/badge/%3C%20EDDAKHOUCHE%20%2F%3E-0b1a2b?style=for-the-badge&labelColor=0b1a2b&color=2980B9" alt="Eddakhouche" /></a>
+
+<br /><br />
+
+<sub>Skybox pour Odoo 18 · LGPL-3</sub>
 
 </div>
