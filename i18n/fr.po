@@ -3960,7 +3960,7 @@ msgstr "Mot de passe (œil)"
 #: model:ir.ui.menu,name:skybox_custom.menu_skybox_past_order
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_past_colis_list
 msgid "Past orders"
-msgstr "Commandes passées"
+msgstr "Colis expédiés"
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_printer__pending_count

@@ -52,23 +52,6 @@
                             <span class="ms-1">days</span>
                         </setting>
                     </block>
-                    <block title="Warehouse movements" name="skybox_movements">
-                        <setting string="Preparation steps zones"
-                                 help="Zone codes sent to Shiplik for picking, packing, the dock, exit and isolation of damaged parcels.">
-                            <div class="row mt-2">
-                                <label for="skybox_zone_picking" class="col-5 o_light_label"/>
-                                <field name="skybox_zone_picking" class="col-7"/>
-                                <label for="skybox_zone_packing" class="col-5 o_light_label"/>
-                                <field name="skybox_zone_packing" class="col-7"/>
-                                <label for="skybox_zone_staging" class="col-5 o_light_label"/>
-                                <field name="skybox_zone_staging" class="col-7"/>
-                                <label for="skybox_zone_dispatch" class="col-5 o_light_label"/>
-                                <field name="skybox_zone_dispatch" class="col-7"/>
-                                <label for="skybox_zone_exception" class="col-5 o_light_label"/>
-                                <field name="skybox_zone_exception" class="col-7"/>
-                            </div>
-                        </setting>
-                    </block>
                     <block title="Express carrier" name="skybox_express">
                         <setting string="Express API connection"
                                  help="At packing (packer scan in the app), the carton is created at Express: POST {URL}/shipments/create with the X-API-KEY header.">
