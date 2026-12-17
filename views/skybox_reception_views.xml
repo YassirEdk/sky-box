@@ -4,14 +4,14 @@
         <field name="name">skybox.reception.list</field>
         <field name="model">skybox.reception</field>
         <field name="arch" type="xml">
-            <list string="Receptions">
+            <list string="Receptions" create="0">
                 <field name="name"/>
-                <field name="bag_id"/>
-                <field name="user_id"/>
-                <field name="open_date"/>
-                <field name="close_date"/>
                 <field name="parcel_count" sum="Total"/>
-                <field name="state" widget="badge"
+                <field name="bag_id" optional="hide"/>
+                <field name="user_id" optional="hide"/>
+                <field name="open_date" optional="hide"/>
+                <field name="close_date" optional="hide"/>
+                <field name="state" widget="badge" optional="hide"
                        decoration-warning="state == 'open'"
                        decoration-success="state == 'closed'"/>
             </list>

@@ -76,5 +76,9 @@ class SkyboxReception(models.Model):
             'name': self.name,
             'res_model': 'stock.picking',
             'view_mode': 'list,form',
+            # Liste des colis (avec "Matcher les prealertes").
+            'views': [(self.env.ref('skybox_custom.view_skybox_receipts_picking_list').id, 'list'),
+                      (False, 'form')],
+            'search_view_id': self.env.ref('skybox_custom.view_skybox_receipts_search').id,
             'domain': [('skybox_reception_id', '=', self.id)],
         }

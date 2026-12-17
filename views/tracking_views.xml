@@ -309,7 +309,7 @@
     <menuitem id="menu_skybox_orders_list"
               name="Receipts"
               parent="menu_skybox_tracking"
-              action="action_skybox_receipts"
+              action="action_skybox_reception"
               sequence="10"/>
 
     <!-- Action Bags list (colis standard, renomme) -->
