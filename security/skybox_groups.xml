@@ -3,7 +3,7 @@
 
     <!-- Categorie applicative Skybox -->
     <record id="module_category_skybox" model="ir.module.category">
-        <field name="name">Skybox</field>
+        <field name="name">Shiplik</field>
         <field name="sequence">20</field>
     </record>
 

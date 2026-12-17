@@ -304,8 +304,17 @@ class SkyboxExpressShipmentMixin(models.AbstractModel):
             self.express_message = (self.express_message or '') + \
                 " | Aucune imprimante configuree."
             return False
-        return self.env['skybox.print.job'].sudo().create({
-            'name': self._express_print_name(),
+        Job = self.env['skybox.print.job'].sudo()
+        name = self._express_print_name()
+        # Imprimante hors ligne et colis rescanne : l'etiquette attend deja
+        # dans la file -> pas de 2e copie (une seule sortira au retour de
+        # l'imprimante).
+        waiting = Job.search([('printer_id', '=', printer.id), ('name', '=', name),
+                              ('state', 'in', ('pending', 'printing'))], limit=1)
+        if waiting:
+            return waiting
+        return Job.create({
+            'name': name,
             'printer_id': printer.id,
             'order_id': self._express_label_order().id,
             'pdf': self.express_label,
@@ -603,7 +612,7 @@ class SkyboxPreparationOrder(models.Model):
         packer)."""
         if not (self.env.user.has_group('skybox_custom.group_skybox_manager')
                 or self.env.user.has_group('skybox_custom.group_skybox_admin')):
-            raise UserError(_("Reserved to Skybox managers / administrators."))
+            raise UserError(_("Reserved to Shiplik managers / administrators."))
         for order in self.filtered(lambda o: o._express_legacy_multi()):
             old = order.express_tracking_number
             vals = {

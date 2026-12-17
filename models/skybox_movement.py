@@ -62,7 +62,7 @@ def _dump(data):
 
 class SkyboxMovement(models.Model):
     _name = 'skybox.movement'
-    _description = "Warehouse movement (Odoo -> Skybox)"
+    _description = "Warehouse movement (Odoo -> Shiplik)"
     _order = 'id desc'
     _rec_name = 'movement_ref'
 
@@ -97,17 +97,17 @@ class SkyboxMovement(models.Model):
             ('refused', "Refused"),
         ],
         string="Status", default='pending', required=True, index=True)
-    duplicate = fields.Boolean(string="Already received by Skybox")
+    duplicate = fields.Boolean(string="Already received by Shiplik")
     applied_to_position = fields.Boolean(string="Position updated")
     warnings = fields.Char(string="Warnings")
     error_code = fields.Char(string="Error code")
-    message = fields.Char(string="Skybox response")
+    message = fields.Char(string="Shiplik response")
     attempts = fields.Integer(string="Attempts")
     sent_at = fields.Datetime(string="Sent on")
     # Journal du dernier envoi (affiche sur la fiche du mouvement).
     request_json = fields.Text(string="Request sent", readonly=True)
     response_code = fields.Integer(string="HTTP code", readonly=True)
-    response_json = fields.Text(string="Skybox response (raw)", readonly=True)
+    response_json = fields.Text(string="Shiplik response (raw)", readonly=True)
 
     @api.depends('from_json', 'to_json')
     def _compute_display(self):
@@ -242,7 +242,7 @@ class SkyboxMovement(models.Model):
         if not pending:
             return
         if not key:
-            pending.write({'message': "Aucune API externe Skybox configuree "
+            pending.write({'message': "Aucune API externe Shiplik configuree "
                                       "(Configuration > API management)."})
             return
         self._send_batch(pending, key, base)
@@ -268,7 +268,7 @@ class SkyboxMovement(models.Model):
                 headers=headers, params=params, timeout=30)
         except Exception as exc:  # noqa: BLE001
             _logger.warning("Skybox mouvements : %s", exc)
-            movements.write({'message': "Skybox injoignable, nouvel essai automatique: %s" % exc,
+            movements.write({'message': "Shiplik injoignable, nouvel essai automatique: %s" % exc,
                              'response_code': 0, 'response_json': str(exc)})
             return
         try:
@@ -316,7 +316,7 @@ class SkyboxMovement(models.Model):
                 if not result.get('duplicate') else self.applied_to_position,
                 'warnings': ", ".join(warnings) or False,
                 'error_code': False,
-                'message': "Deja recu par Skybox" if result.get('duplicate')
+                'message': "Deja recu par Shiplik" if result.get('duplicate')
                 else ("Enregistre, position %s" % (
                     "mise a jour" if result.get('appliedToPosition')
                     else "inchangee (mouvement plus ancien)")),
@@ -326,7 +326,7 @@ class SkyboxMovement(models.Model):
         message = result.get('message') or ''
         if code == 'INTERNAL_ERROR':
             self.write({'error_code': code,
-                        'message': "Erreur Skybox, nouvel essai automatique: %s" % message})
+                        'message': "Erreur Shiplik, nouvel essai automatique: %s" % message})
             return
         self.write({'state': 'refused', 'error_code': code, 'message': message})
 

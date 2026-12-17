@@ -94,7 +94,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
 msgid ""
 "<i class=\"fa fa-ban me-1\" title=\"Cancellation requested\"/>\n"
-"                        <strong>Skybox requests the cancellation of this order</strong>\n"
+"                        <strong>Shiplik requests the cancellation of this order</strong>\n"
 "                        ("
 msgstr ""
 
@@ -102,7 +102,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
 msgid ""
 "<i class=\"fa fa-ban me-1\" title=\"Cancellation requested\"/>\n"
-"                        Skybox requests the cancellation of the grouped order: decide\n"
+"                        Shiplik requests the cancellation of the grouped order: decide\n"
 "                        on the grouped order."
 msgstr ""
 
@@ -205,8 +205,8 @@ msgstr ""
 msgid ""
 "<i class=\"fa fa-layer-group me-1\" title=\"Batch\"/>\n"
 "                        <strong>Batch (picking wave)</strong>: groups parcels from\n"
-"                        several Skybox orders, picked together by one picker. When the\n"
-"                        batch is done, each parcel becomes Picked on its original Skybox\n"
+"                        several Shiplik orders, picked together by one picker. When the\n"
+"                        batch is done, each parcel becomes Picked on its original Shiplik\n"
 "                        order (packing and shipping are then done order by order)."
 msgstr ""
 
@@ -240,7 +240,7 @@ msgstr ""
 msgid ""
 "<i class=\"fa fa-object-group me-1\" title=\"Grouped order\"/>\n"
 "                        Grouped order (consolidation): one order per parcel. Its status follows\n"
-"                        its orders and is sent to Skybox; shipping (a single carton) is done here\n"
+"                        its orders and is sent to Shiplik; shipping (a single carton) is done here\n"
 "                        when all orders are ready."
 msgstr ""
 
@@ -381,7 +381,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.constraint,message:skybox_custom.constraint_skybox_event_event_id_uniq
-msgid "A Skybox event with this eventId already exists."
+msgid "A Shiplik event with this eventId already exists."
 msgstr ""
 
 #. module: skybox_custom
@@ -593,7 +593,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_movement__duplicate
-msgid "Already received by Skybox"
+msgid "Already received by Shiplik"
 msgstr ""
 
 #. module: skybox_custom
@@ -786,7 +786,7 @@ msgstr ""
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_prealerte__bag_id
 msgid ""
-"Bag where the parcel is (destination bag sent by Skybox, otherwise source "
+"Bag where the parcel is (destination bag sent by Shiplik, otherwise source "
 "bag)."
 msgstr ""
 
@@ -922,7 +922,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_api_key_form
-msgid "Callback Skybox"
+msgid "Callback Shiplik"
 msgstr ""
 
 #. module: skybox_custom
@@ -994,7 +994,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
-msgid "Cancellation requested by Skybox, then refused: preparation continues."
+msgid "Cancellation requested by Shiplik, then refused: preparation continues."
 msgstr ""
 
 #. module: skybox_custom
@@ -1292,7 +1292,7 @@ msgstr ""
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
 msgid ""
-"Confirm the cancellation requested by Skybox? The order is stopped and "
+"Confirm the cancellation requested by Shiplik? The order is stopped and "
 "picked parcels are put back in their location."
 msgstr ""
 
@@ -1561,7 +1561,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_parcel__last_event_at
-msgid "Date and time of the last update sent by Skybox."
+msgid "Date and time of the last update sent by Shiplik."
 msgstr ""
 
 #. module: skybox_custom
@@ -1595,7 +1595,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_preparation_order__cancel_decision
-msgid "Decision not accepted by Skybox yet: automatic retry."
+msgid "Decision not accepted by Shiplik yet: automatic retry."
 msgstr ""
 
 #. module: skybox_custom
@@ -1727,7 +1727,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_prealerte_form
-msgid "Dimensions (Skybox)"
+msgid "Dimensions (Shiplik)"
 msgstr ""
 
 #. module: skybox_custom
@@ -1936,7 +1936,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
 msgid ""
 "Everyone's working time: dates are shown in this time zone whatever the "
-"computer's time zone. Dates sent to Skybox carry this offset."
+"computer's time zone. Dates sent to Shiplik carry this offset."
 msgstr ""
 
 #. module: skybox_custom
@@ -1987,7 +1987,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_preparation_order__cancel_refuse_message
-msgid "Explanation sent to Skybox if the cancellation is refused."
+msgid "Explanation sent to Shiplik if the cancellation is refused."
 msgstr ""
 
 #. module: skybox_custom
@@ -2164,7 +2164,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_preparation_order_line__source_order_id
-msgid "For a batch line: the Skybox order the parcel comes from."
+msgid "For a batch line: the Shiplik order the parcel comes from."
 msgstr ""
 
 #. module: skybox_custom
@@ -2193,13 +2193,13 @@ msgstr ""
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_prealerte_form
 msgid ""
-"Generate a DEMO Skybox processing (skybill, measures, customer) for this "
+"Generate a DEMO Shiplik processing (skybill, measures, customer) for this "
 "parcel?"
 msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_prealerte_list
-msgid "Generate a DEMO Skybox processing for the selected pre-alerts?"
+msgid "Generate a DEMO Shiplik processing for the selected pre-alerts?"
 msgstr ""
 
 #. module: skybox_custom
@@ -2453,7 +2453,7 @@ msgstr ""
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_api_key__partner_code
 msgid ""
-"If set, the partnerCode field of Skybox events must match (e.g. "
+"If set, the partnerCode field of Shiplik events must match (e.g. "
 "ODOO_MA_TEST)."
 msgstr ""
 
@@ -2745,7 +2745,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_preparation_order__cancel_reached_step
-msgid "Last step reported to Skybox at the time of the request."
+msgid "Last step reported to Shiplik at the time of the request."
 msgstr ""
 
 #. module: skybox_custom
@@ -2840,7 +2840,7 @@ msgstr ""
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_stock_location__skybox_show_in_stock
 msgid ""
-"Location shown in the Skybox > Stock menu, with the parcels stored in it."
+"Location shown in the Shiplik > Stock menu, with the parcels stored in it."
 msgstr ""
 
 #. module: skybox_custom
@@ -2934,7 +2934,7 @@ msgstr ""
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
 msgid ""
-"Mark all parcels of this batch as picked? The related Skybox orders will "
+"Mark all parcels of this batch as picked? The related Shiplik orders will "
 "move to Picked."
 msgstr ""
 
@@ -3128,7 +3128,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.actions.act_window,help:skybox_custom.action_skybox_event
-msgid "No Skybox event received"
+msgid "No Shiplik event received"
 msgstr ""
 
 #. module: skybox_custom
@@ -3167,7 +3167,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.actions.act_window,help:skybox_custom.action_skybox_movement
-msgid "No movement sent to Skybox yet"
+msgid "No movement sent to Shiplik yet"
 msgstr ""
 
 #. module: skybox_custom
@@ -3192,7 +3192,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.actions.act_window,help:skybox_custom.action_skybox_parcel
-msgid "No parcel processed by Skybox yet"
+msgid "No parcel processed by Shiplik yet"
 msgstr ""
 
 #. module: skybox_custom
@@ -3229,7 +3229,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.actions.act_window,help:skybox_custom.action_skybox_preparation_order
-msgid "No preparation order received from Skybox"
+msgid "No preparation order received from Shiplik"
 msgstr ""
 
 #. module: skybox_custom
@@ -3512,7 +3512,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
-msgid "Open the Skybox order to pack / ship it"
+msgid "Open the Shiplik order to pack / ship it"
 msgstr ""
 
 #. module: skybox_custom
@@ -3622,7 +3622,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
-msgid "Order cancelled by Skybox:"
+msgid "Order cancelled by Shiplik:"
 msgstr ""
 
 #. module: skybox_custom
@@ -3793,7 +3793,7 @@ msgstr ""
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_stock_quant_package__skybox_parcels_json
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_bag_form
-msgid "Parcel (Skybox JSON)"
+msgid "Parcel (Shiplik JSON)"
 msgstr ""
 
 #. module: skybox_custom
@@ -3893,7 +3893,7 @@ msgstr ""
 #. module: skybox_custom
 #. odoo-javascript
 #: code:addons/skybox_custom/static/src/js/stock_items_field.js:0
-msgid "Parcels in stock (Skybox)"
+msgid "Parcels in stock (Shiplik)"
 msgstr ""
 
 #. module: skybox_custom
@@ -4014,7 +4014,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_res_users__is_skybox_picker
-msgid "Picker Skybox"
+msgid "Picker Shiplik"
 msgstr ""
 
 #. module: skybox_custom
@@ -4084,13 +4084,13 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_preparation_order__batch_id
-msgid "Picking wave (batch) grouping this Skybox order."
+msgid "Picking wave (batch) grouping this Shiplik order."
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_preparation_order__is_batch
 msgid ""
-"Picking wave: an order grouping parcels from several Skybox orders, prepared"
+"Picking wave: an order grouping parcels from several Shiplik orders, prepared"
 " together by one picker."
 msgstr ""
 
@@ -4146,7 +4146,7 @@ msgstr ""
 #: model:ir.model.fields,help:skybox_custom.field_skybox_track__kind
 msgid ""
 "Pre-alert (not received yet) -> Received at the warehouse -> Processed by "
-"Skybox -> In preparation -> (Shipped, in Past orders)."
+"Shiplik -> In preparation -> (Shipped, in Past orders)."
 msgstr ""
 
 #. module: skybox_custom
@@ -4307,7 +4307,7 @@ msgstr ""
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_prealerte__processing_state
 msgid ""
-"Processed: Skybox sent the parcel information (PARCEL_PROCESSED / "
+"Processed: Shiplik sent the parcel information (PARCEL_PROCESSED / "
 "PARCEL_UPDATED event)."
 msgstr ""
 
@@ -4622,7 +4622,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
 msgid ""
 "Refuse the cancellation? Preparation continues at the reached step (refusal "
-"reason sent to Skybox)."
+"reason sent to Shiplik)."
 msgstr ""
 
 #. module: skybox_custom
@@ -4637,7 +4637,7 @@ msgstr ""
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_movement_form
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
-msgid "Refused by Skybox:"
+msgid "Refused by Shiplik:"
 msgstr ""
 
 #. module: skybox_custom
@@ -4706,7 +4706,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_movement_form
-msgid "Request sent to Skybox"
+msgid "Request sent to Shiplik"
 msgstr ""
 
 #. module: skybox_custom
@@ -4744,13 +4744,13 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
-msgid "Resend to Skybox"
+msgid "Resend to Shiplik"
 msgstr ""
 
 #. module: skybox_custom
 #. odoo-python
 #: code:addons/skybox_custom/models/express.py:0
-msgid "Reserved to Skybox managers / administrators."
+msgid "Reserved to Shiplik managers / administrators."
 msgstr ""
 
 #. module: skybox_custom
@@ -4761,8 +4761,8 @@ msgstr ""
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
 msgid ""
-"Reset this order to New? Picking must be done again. If Skybox cancelled it "
-"or does not know it, its steps will not be accepted by Skybox."
+"Reset this order to New? Picking must be done again. If Shiplik cancelled it "
+"or does not know it, its steps will not be accepted by Shiplik."
 msgstr ""
 
 #. module: skybox_custom
@@ -4884,7 +4884,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_kanban
-msgid "Sending refused by Skybox"
+msgid "Sending refused by Shiplik"
 msgstr ""
 
 #. module: skybox_custom
@@ -4947,7 +4947,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_stock_quant_package__skybox_session_id
-msgid "Session Skybox"
+msgid "Session Shiplik"
 msgstr ""
 
 #. module: skybox_custom
@@ -5062,7 +5062,7 @@ msgstr ""
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_prealerte_form
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_prealerte_list
-msgid "Simulate Skybox processing (demo)"
+msgid "Simulate Shiplik processing (demo)"
 msgstr ""
 
 #. module: skybox_custom
@@ -5122,67 +5122,67 @@ msgstr ""
 #: model:ir.module.category,name:skybox_custom.module_category_skybox
 #: model:ir.ui.menu,name:skybox_custom.menu_skybox_root
 #: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
-msgid "Skybox"
+msgid "Shiplik"
 msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_users_form_skybox_printer
-msgid "Skybox - Printing"
+msgid "Shiplik - Printing"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model,name:skybox_custom.model_skybox_api_lock
-msgid "Skybox API lock"
+msgid "Shiplik API lock"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_stock_warehouse__skybox_code
-msgid "Skybox code"
+msgid "Shiplik code"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_preparation_order__is_group
-msgid "Skybox consolidation order, split into one order per parcel."
+msgid "Shiplik consolidation order, split into one order per parcel."
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model,name:skybox_custom.model_skybox_event
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_event_form
-msgid "Skybox event"
+msgid "Shiplik event"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.actions.act_window,name:skybox_custom.action_skybox_event
 #: model:ir.ui.menu,name:skybox_custom.menu_skybox_event
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_event_list
-msgid "Skybox events"
+msgid "Shiplik events"
 msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
-msgid "Skybox integration"
+msgid "Shiplik integration"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_preparation_order__name
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_ready_line_list
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_ready_line_search
-msgid "Skybox order"
+msgid "Shiplik order"
 msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_search
-msgid "Skybox orders"
+msgid "Shiplik orders"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model,name:skybox_custom.model_skybox_parcel
-msgid "Skybox parcel"
+msgid "Shiplik parcel"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model,name:skybox_custom.model_skybox_parcel_line
-msgid "Skybox parcel item"
+msgid "Shiplik parcel item"
 msgstr ""
 
 #. module: skybox_custom
@@ -5190,25 +5190,25 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_parcel_form
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_parcel_list
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_prealerte_form
-msgid "Skybox parcels"
+msgid "Shiplik parcels"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model,name:skybox_custom.model_skybox_preparation_order
-msgid "Skybox preparation order"
+msgid "Shiplik preparation order"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_prealerte__processing_state
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_prealerte_search
-msgid "Skybox processing"
+msgid "Shiplik processing"
 msgstr ""
 
 #. module: skybox_custom
 #. odoo-python
 #: code:addons/skybox_custom/models/preparation_order.py:0
 msgid ""
-"Skybox requests the cancellation of order %s: confirm or refuse the "
+"Shiplik requests the cancellation of order %s: confirm or refuse the "
 "cancellation before continuing."
 msgstr ""
 
@@ -5216,63 +5216,63 @@ msgstr ""
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_movement__message
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_preparation_order__sync_message
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_movement_form
-msgid "Skybox response"
+msgid "Shiplik response"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_preparation_order__cancel_sync_message
-msgid "Skybox response (cancellation)"
+msgid "Shiplik response (cancellation)"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_movement__response_json
-msgid "Skybox response (raw)"
+msgid "Shiplik response (raw)"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_preparation_order__sync_state
-msgid "Skybox sending"
+msgid "Shiplik sending"
 msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_search
-msgid "Skybox sending to review"
+msgid "Shiplik sending to review"
 msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.actions.act_window,help:skybox_custom.action_skybox_event
-msgid "Skybox sends its events to POST /skybox/events."
+msgid "Shiplik sends its events to POST /skybox/events."
 msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_api_key_form
 msgid ""
-"Skybox sends its events with\n"
+"Shiplik sends its events with\n"
 "                                <strong>POST /skybox/events</strong> (JSON) using\n"
 "                                this key (Bearer, header or URL parameter\n"
 "                                depending on the chosen authentication). Received\n"
 "                                events are visible in\n"
-"                                <strong>Configuration &gt; Skybox events</strong>."
+"                                <strong>Configuration &gt; Shiplik events</strong>."
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_stock_location__skybox_alert_days
-msgid "Skybox setting: threshold (in days) of the Stock menu alert badge."
+msgid "Shiplik setting: threshold (in days) of the Stock menu alert badge."
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_stock_quant_package__skybox_bag_status
-msgid "Skybox status"
+msgid "Shiplik status"
 msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_bag_form
-msgid "Skybox tracking"
+msgid "Shiplik tracking"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_stock_quant_package__skybox_warehouse_code
-msgid "Skybox warehouse code"
+msgid "Shiplik warehouse code"
 msgstr ""
 
 #. module: skybox_custom
@@ -5406,7 +5406,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_preparation_order__cancel_reached_step
-msgid "Step known by Skybox"
+msgid "Step known by Shiplik"
 msgstr ""
 
 #. module: skybox_custom
@@ -5788,7 +5788,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_api_key__callback_url
-msgid "URL to give to Skybox for sending events."
+msgid "URL to give to Shiplik for sending events."
 msgstr ""
 
 #. module: skybox_custom
@@ -5874,7 +5874,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_kanban
-msgid "Waiting to be sent to Skybox"
+msgid "Waiting to be sent to Shiplik"
 msgstr ""
 
 #. module: skybox_custom
@@ -5901,7 +5901,7 @@ msgstr ""
 #: model:ir.model.fields,help:skybox_custom.field_res_config_settings__skybox_warehouse_code
 #: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
 msgid ""
-"Warehouse code sent in the warehouseCode field of calls to Skybox (e.g. "
+"Warehouse code sent in the warehouseCode field of calls to Shiplik (e.g. "
 "WH-2026-00002). Set once here for the whole integration."
 msgstr ""
 
@@ -5917,7 +5917,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model,name:skybox_custom.model_skybox_movement
-msgid "Warehouse movement (Odoo -> Skybox)"
+msgid "Warehouse movement (Odoo -> Shiplik)"
 msgstr ""
 
 #. module: skybox_custom
@@ -6042,7 +6042,7 @@ msgstr ""
 #: model:ir.model.fields,help:skybox_custom.field_res_config_settings__skybox_timezone
 msgid ""
 "Working time: all Odoo dates are shown in this time zone, whatever the "
-"computer's time zone, and dates sent to Skybox carry its offset (Skybox "
+"computer's time zone, and dates sent to Shiplik carry its offset (Shiplik "
 "converts them to UTC)."
 msgstr ""
 
@@ -6063,7 +6063,7 @@ msgstr ""
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
 msgid ""
-"Zone codes sent to Skybox for picking, packing, the dock, exit and isolation"
+"Zone codes sent to Shiplik for picking, packing, the dock, exit and isolation"
 " of damaged parcels."
 msgstr ""
 
@@ -6118,7 +6118,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_event__enqueued_at
-msgid "enqueuedAt: when Skybox queued the message for sending."
+msgid "enqueuedAt: when Shiplik queued the message for sending."
 msgstr ""
 
 #. module: skybox_custom
@@ -6195,14 +6195,14 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
 msgid ""
 "not yet\n"
-"                            accepted by Skybox: automatic retry."
+"                            accepted by Shiplik: automatic retry."
 msgstr ""
 
 #. module: skybox_custom
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
 msgid ""
 "not yet\n"
-"                        accepted by Skybox: automatic retry every 5 minutes."
+"                        accepted by Shiplik: automatic retry every 5 minutes."
 msgstr ""
 
 #. module: skybox_custom
@@ -6214,7 +6214,7 @@ msgstr ""
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_event__occurred_at
 msgid ""
-"occurredAt: when the business fact happened at Skybox (same on each resend)."
+"occurredAt: when the business fact happened at Shiplik (same on each resend)."
 msgstr ""
 
 #. module: skybox_custom
@@ -6230,7 +6230,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_skybox_preparation_order__reference
-msgid "partnerOrderRef returned to Skybox."
+msgid "partnerOrderRef returned to Shiplik."
 msgstr ""
 
 #. module: skybox_custom
@@ -6280,7 +6280,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,help:skybox_custom.field_stock_warehouse__skybox_code
-msgid "warehouseCode sent by Skybox (e.g. WH-2026-00003)."
+msgid "warehouseCode sent by Shiplik (e.g. WH-2026-00003)."
 msgstr ""
 
 #. module: skybox_custom

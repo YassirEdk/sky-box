@@ -7,16 +7,16 @@
         <field name="inherit_id" ref="base.res_config_settings_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//form" position="inside">
-                <app data-string="Skybox" string="Skybox" name="skybox">
-                    <block title="Skybox integration" name="skybox_integration">
+                <app data-string="Shiplik" string="Shiplik" name="skybox">
+                    <block title="Shiplik integration" name="skybox_integration">
                         <setting string="Warehouse code"
-                                 help="Warehouse code sent in the warehouseCode field of calls to Skybox (e.g. WH-2026-00002). Set once here for the whole integration.">
+                                 help="Warehouse code sent in the warehouseCode field of calls to Shiplik (e.g. WH-2026-00002). Set once here for the whole integration.">
                             <field name="skybox_warehouse_code" class="o_light_label"/>
                         </setting>
                     </block>
                     <block title="Dates and times" name="skybox_time">
                         <setting string="Time zone"
-                                 help="Everyone's working time: dates are shown in this time zone whatever the computer's time zone. Dates sent to Skybox carry this offset.">
+                                 help="Everyone's working time: dates are shown in this time zone whatever the computer's time zone. Dates sent to Shiplik carry this offset.">
                             <field name="skybox_timezone" class="o_light_label"/>
                         </setting>
                     </block>
@@ -54,7 +54,7 @@
                     </block>
                     <block title="Warehouse movements" name="skybox_movements">
                         <setting string="Preparation steps zones"
-                                 help="Zone codes sent to Skybox for picking, packing, the dock, exit and isolation of damaged parcels.">
+                                 help="Zone codes sent to Shiplik for picking, packing, the dock, exit and isolation of damaged parcels.">
                             <div class="row mt-2">
                                 <label for="skybox_zone_picking" class="col-5 o_light_label"/>
                                 <field name="skybox_zone_picking" class="col-7"/>

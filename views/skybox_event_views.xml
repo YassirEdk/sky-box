@@ -5,7 +5,7 @@
         <field name="name">skybox.event.list</field>
         <field name="model">skybox.event</field>
         <field name="arch" type="xml">
-            <list string="Skybox events" create="0" edit="0"
+            <list string="Shiplik events" create="0" edit="0"
                   decoration-danger="state in ('rejected', 'error')"
                   decoration-muted="state == 'received'">
                 <field name="received_at"/>
@@ -36,7 +36,7 @@
         <field name="name">skybox.event.form</field>
         <field name="model">skybox.event</field>
         <field name="arch" type="xml">
-            <form string="Skybox event" create="0" edit="0">
+            <form string="Shiplik event" create="0" edit="0">
                 <header>
                     <button name="action_reprocess" string="Reprocess"
                             type="object" class="btn-primary"
@@ -126,20 +126,20 @@
     </record>
 
     <record id="action_skybox_event" model="ir.actions.act_window">
-        <field name="name">Skybox events</field>
+        <field name="name">Shiplik events</field>
         <field name="res_model">skybox.event</field>
         <field name="view_mode">list,form</field>
         <field name="search_view_id" ref="view_skybox_event_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                No Skybox event received
+                No Shiplik event received
             </p>
-            <p>Skybox sends its events to POST /skybox/events.</p>
+            <p>Shiplik sends its events to POST /skybox/events.</p>
         </field>
     </record>
 
     <menuitem id="menu_skybox_event"
-              name="Skybox events"
+              name="Shiplik events"
               parent="menu_skybox_configuration"
               action="action_skybox_event"
               sequence="15"/>

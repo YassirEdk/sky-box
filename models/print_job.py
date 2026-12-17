@@ -191,6 +191,48 @@ class SkyboxPrintJob(models.Model):
     message = fields.Char(string="Message", readonly=True)
     requested_by = fields.Many2one(comodel_name='res.users', string="Requested by",
                                    default=lambda self: self.env.user, readonly=True)
+    express_tracking_number = fields.Char(
+        string="Express tracking", compute='_compute_label_refs', store=True, index=True)
+    skybill_number = fields.Char(
+        string="Skybill", compute='_compute_label_refs', store=True, index=True)
+
+    @api.depends('filename', 'name', 'order_id')
+    def _compute_label_refs(self):
+        """Suivi Express de l'etiquette (nom du fichier "etiquette_<suivi>.pdf",
+        sinon "Etiquette <suivi>") et Skybill du colis correspondant."""
+        for job in self:
+            tracking = False
+            filename = job.filename or ''
+            if filename.startswith('etiquette_') and filename.endswith('.pdf'):
+                tracking = filename[len('etiquette_'):-len('.pdf')]
+            elif (job.name or '').startswith('Etiquette '):
+                tracking = job.name.split()[1] if len(job.name.split()) > 1 else False
+            skybill = False
+            order = job.order_id
+            if tracking and order:
+                lines = order.line_ids.filtered(
+                    lambda l: l.express_tracking_number == tracking)
+                if len(lines) == 1:
+                    skybill = lines._express_pkg_sn()
+                elif lines:
+                    skybill = lines[0]._express_ship_sn()
+                else:
+                    skybill = order.skybill_number
+            job.express_tracking_number = tracking
+            job.skybill_number = skybill or False
+
+    def action_preview_label(self):
+        """Apercu de l'etiquette (PDF) dans une fenetre."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': self.express_tracking_number or self.name,
+            'res_model': self._name,
+            'res_id': self.id,
+            'view_mode': 'form',
+            'views': [(self.env.ref('skybox_custom.view_skybox_print_job_preview').id, 'form')],
+            'target': 'new',
+        }
 
     def action_retry(self):
         """Reimprimer. Job deja imprime : nouveau job (l'agent ne reimprime

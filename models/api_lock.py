@@ -19,7 +19,7 @@ KEEP_DAYS = 2
 
 class SkyboxApiLock(models.Model):
     _name = 'skybox.api.lock'
-    _description = "Skybox API lock"
+    _description = "Shiplik API lock"
     _log_access = False
 
     name = fields.Char(required=True, index=True)

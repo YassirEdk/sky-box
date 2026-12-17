@@ -77,7 +77,7 @@
 
                     <!-- My API : callback Skybox -> Odoo -->
                     <group invisible="api_type != 'my_api'">
-                        <group string="Callback Skybox">
+                        <group string="Callback Shiplik">
                             <field name="callback_url" widget="CopyClipboardChar"/>
                             <field name="partner_code" placeholder="ODOO_MA_TEST"/>
                         </group>
@@ -88,12 +88,12 @@
                         </group>
                         <div class="text-muted" colspan="2">
                             <p>
-                                Skybox sends its events with
+                                Shiplik sends its events with
                                 <strong>POST /skybox/events</strong> (JSON) using
                                 this key (Bearer, header or URL parameter
                                 depending on the chosen authentication). Received
                                 events are visible in
-                                <strong>Configuration &gt; Skybox events</strong>.
+                                <strong>Configuration &gt; Shiplik events</strong>.
                             </p>
                             <p>
                                 Connectivity test: <strong>GET /skybox/ping</strong>

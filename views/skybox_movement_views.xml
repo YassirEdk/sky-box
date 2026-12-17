@@ -41,7 +41,7 @@
                 </header>
                 <sheet>
                     <div class="alert alert-danger" role="alert" invisible="state != 'refused'">
-                        Refused by Skybox: <field name="error_code" class="d-inline"/> -
+                        Refused by Shiplik: <field name="error_code" class="d-inline"/> -
                         <field name="message" class="d-inline"/>
                     </div>
                     <div class="oe_title">
@@ -68,7 +68,7 @@
                             <field name="picking_id"/>
                             <field name="preparation_order_id"/>
                         </group>
-                        <group string="Skybox response">
+                        <group string="Shiplik response">
                             <field name="sent_at"/>
                             <field name="attempts"/>
                             <field name="duplicate"/>
@@ -82,11 +82,11 @@
                             <group>
                                 <field name="response_code"/>
                             </group>
-                            <group string="Request sent to Skybox">
+                            <group string="Request sent to Shiplik">
                                 <field name="request_json" nolabel="1" colspan="2"
                                        widget="code" options="{'mode': 'javascript'}"/>
                             </group>
-                            <group string="Skybox response">
+                            <group string="Shiplik response">
                                 <field name="response_json" nolabel="1" colspan="2"
                                        widget="code" options="{'mode': 'javascript'}"/>
                             </group>
@@ -130,7 +130,7 @@
         <field name="search_view_id" ref="view_skybox_movement_search"/>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                No movement sent to Skybox yet
+                No movement sent to Shiplik yet
             </p>
         </field>
     </record>

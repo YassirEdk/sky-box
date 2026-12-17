@@ -81,14 +81,14 @@ class StockQuantPackage(models.Model):
             if bag.skybox_opened_by:
                 bag.skybox_opened_by_label = bag.skybox_opened_by.name
             elif bag.skybox_opened_at:
-                bag.skybox_opened_by_label = "Skybox : %s" % (
+                bag.skybox_opened_by_label = "Shiplik : %s" % (
                     bag.skybox_started_by or '-')
             else:
                 bag.skybox_opened_by_label = False
             if bag.skybox_closed_by:
                 bag.skybox_closed_by_label = bag.skybox_closed_by.name
             elif bag.skybox_closed_at:
-                bag.skybox_closed_by_label = "Skybox : %s" % (
+                bag.skybox_closed_by_label = "Shiplik : %s" % (
                     bag.skybox_completed_by or '-')
             else:
                 bag.skybox_closed_by_label = False
@@ -244,9 +244,9 @@ class StockQuantPackage(models.Model):
         self.filtered(lambda b: b.skybox_open_state != 'closed')._skybox_close()
 
     # --- Suivi Skybox (BAG_COMPLETED / bagProgress) ---
-    skybox_bag_status = fields.Char(string="Skybox status")
-    skybox_session_id = fields.Char(string="Session Skybox")
-    skybox_warehouse_code = fields.Char(string="Skybox warehouse code")
+    skybox_bag_status = fields.Char(string="Shiplik status")
+    skybox_session_id = fields.Char(string="Session Shiplik")
+    skybox_warehouse_code = fields.Char(string="Shiplik warehouse code")
     skybox_detail_level = fields.Char(string="Detail level")
     skybox_started_at = fields.Datetime(string="Processing start")
     skybox_started_by = fields.Char(string="Starts with")
@@ -261,7 +261,7 @@ class StockQuantPackage(models.Model):
     skybox_pending_identification = fields.Integer(string="Waiting for identification")
     skybox_remaining = fields.Integer(string="Remaining")
     skybox_remaining_tracking_numbers = fields.Text(string="Remaining trackings")
-    skybox_parcels_json = fields.Text(string="Parcel (Skybox JSON)")
+    skybox_parcels_json = fields.Text(string="Parcel (Shiplik JSON)")
     skybox_last_event_id = fields.Char(string="Last eventId")
 
     @api.model

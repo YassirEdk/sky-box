@@ -80,12 +80,12 @@ class SkyboxPrealerte(models.Model):
     # --- Dimensions constatees (reprises du colis traite par Skybox) ---
     parcel_ids = fields.One2many(
         comodel_name='skybox.parcel', inverse_name='prealerte_id',
-        string="Skybox parcels",
+        string="Shiplik parcels",
     )
     bag_id = fields.Many2one(
         comodel_name='stock.quant.package', string="Bag", tracking=True,
         compute='_compute_bag', store=True, readonly=False, index=True,
-        help="Bag where the parcel is (destination bag sent by Skybox, otherwise source bag).",
+        help="Bag where the parcel is (destination bag sent by Shiplik, otherwise source bag).",
     )
 
     @api.depends('parcel_ids.destination_bag_id', 'parcel_ids.source_bag_id')
@@ -117,10 +117,10 @@ class SkyboxPrealerte(models.Model):
             ('not_processed', "Not processed"),
             ('processed', "Processed"),
         ],
-        string="Skybox processing", default='not_processed', required=True,
+        string="Shiplik processing", default='not_processed', required=True,
         compute='_compute_processing_state', store=True, tracking=True,
         group_expand='_expand_processing_states',
-        help="Processed: Skybox sent the parcel information (PARCEL_PROCESSED / PARCEL_UPDATED event).",
+        help="Processed: Shiplik sent the parcel information (PARCEL_PROCESSED / PARCEL_UPDATED event).",
     )
 
     @api.model
@@ -570,7 +570,7 @@ class SkyboxPrealerte(models.Model):
                 if not rec.declared_value:
                     rec.declared_value = envelope['data']['parcel'][
                         'preAlert']['declaredValue']
-                rec.message_post(body="Traitement Skybox de demonstration : "
+                rec.message_post(body="Traitement Shiplik de demonstration : "
                                       "skybill %s." % rec.skybill)
         if errors:
             raise UserError(_("Simulation refused: %s") % "\n".join(errors))

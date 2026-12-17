@@ -9,10 +9,10 @@
             <form string="Pre-alert">
                 <header>
                     <button name="action_demo_process" type="object"
-                            string="Simulate Skybox processing (demo)"
+                            string="Simulate Shiplik processing (demo)"
                             class="btn-secondary" groups="base.group_system"
                             invisible="processing_state == 'processed' or not tracking_number"
-                            confirm="Generate a DEMO Skybox processing (skybill, measures, customer) for this parcel?"/>
+                            confirm="Generate a DEMO Shiplik processing (skybill, measures, customer) for this parcel?"/>
                     <field name="processing_state" widget="statusbar"
                            statusbar_visible="not_processed,processed"/>
                 </header>
@@ -72,14 +72,14 @@
                                     <field name="matched_date"/>
                                     <field name="match_notes"/>
                                 </group>
-                                <group string="Dimensions (Skybox)">
+                                <group string="Dimensions (Shiplik)">
                                     <field name="length_cm"/>
                                     <field name="width_cm"/>
                                     <field name="height_cm"/>
                                     <field name="volumetric_weight"/>
                                     <field name="chargeable_weight"/>
                                     <field name="parcel_ids" widget="many2many_tags"
-                                           string="Skybox parcels" invisible="not parcel_ids"/>
+                                           string="Shiplik parcels" invisible="not parcel_ids"/>
                                 </group>
                             </group>
                         </page>
@@ -98,9 +98,9 @@
             <list string="Pre-alerts">
                 <header>
                     <button name="action_demo_process" type="object"
-                            string="Simulate Skybox processing (demo)"
+                            string="Simulate Shiplik processing (demo)"
                             groups="base.group_system"
-                            confirm="Generate a DEMO Skybox processing for the selected pre-alerts?"/>
+                            confirm="Generate a DEMO Shiplik processing for the selected pre-alerts?"/>
                 </header>
                 <field name="name"/>
                 <field name="partner_id"/>
@@ -137,7 +137,7 @@
                 <group expand="0" string="Group by">
                     <filter name="group_courier" string="Carrier"
                             context="{'group_by': 'courier_id'}"/>
-                    <filter name="group_processing_state" string="Skybox processing"
+                    <filter name="group_processing_state" string="Shiplik processing"
                             context="{'group_by': 'processing_state'}"/>
                 </group>
             </search>

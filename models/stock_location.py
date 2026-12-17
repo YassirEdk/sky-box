@@ -18,7 +18,7 @@ class StockLocation(models.Model):
     # --- Menu Stock : contenu des emplacements ---------------------------
     skybox_show_in_stock = fields.Boolean(
         string="Show in Stock", copy=False,
-        help="Location shown in the Skybox > Stock menu, with the parcels stored in it.")
+        help="Location shown in the Shiplik > Stock menu, with the parcels stored in it.")
     skybox_stock_items = fields.Json(
         string="Parcels in stock", compute='_compute_skybox_stock')
     skybox_stock_count = fields.Integer(
@@ -26,7 +26,7 @@ class StockLocation(models.Model):
     skybox_alert_days = fields.Integer(
         string="Old parcels alert (days)",
         compute='_compute_skybox_day_settings',
-        help="Skybox setting: threshold (in days) of the Stock menu alert badge.")
+        help="Shiplik setting: threshold (in days) of the Stock menu alert badge.")
     skybox_warn_days = fields.Integer(
         string="Watch from (days)",
         compute='_compute_skybox_day_settings')

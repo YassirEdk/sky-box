@@ -890,7 +890,7 @@ class SkyboxPickerApi(SkyboxLoginController):
                           'state': order.state}
         if order._cancel_blocked():
             return None, {'success': False, 'error': 'cancel_requested',
-                          'message': "Skybox demande l'annulation de cet "
+                          'message': "Shiplik demande l'annulation de cet "
                                      "ordre : attendez la decision du "
                                      "responsable."}
         line = order.line_ids.filtered(

@@ -81,16 +81,16 @@ BATCH_STATE_FROM_STATE = {
 class SkyboxPreparationOrder(models.Model):
     """Ordre de preparation envoye par Skybox (PREPARATION_ORDER)."""
     _name = 'skybox.preparation.order'
-    _description = "Skybox preparation order"
+    _description = "Shiplik preparation order"
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'id desc'
 
     name = fields.Char(
-        string="Skybox order", required=True, index=True, readonly=True,
+        string="Shiplik order", required=True, index=True, readonly=True,
         copy=False)
     reference = fields.Char(
         string="Odoo reference", readonly=True, copy=False, index=True,
-        help="partnerOrderRef returned to Skybox.")
+        help="partnerOrderRef returned to Shiplik.")
     order_type = fields.Char(string="Type", readonly=True)
     priority = fields.Char(string="Priority", readonly=True)
     state = fields.Selection(
@@ -114,7 +114,7 @@ class SkyboxPreparationOrder(models.Model):
     # avec Skybox.
     is_group = fields.Boolean(
         string="Grouped order", readonly=True, index=True,
-        help="Skybox consolidation order, split into one order per parcel.")
+        help="Shiplik consolidation order, split into one order per parcel.")
     parent_id = fields.Many2one(
         comodel_name='skybox.preparation.order', string="Parent grouped order",
         readonly=True, index=True, ondelete='cascade')
@@ -127,7 +127,7 @@ class SkyboxPreparationOrder(models.Model):
     # --- Batch (vague de picking : plusieurs colis preleves ensemble) ---
     is_batch = fields.Boolean(
         string="Batch", readonly=True, index=True, copy=False,
-        help="Picking wave: an order grouping parcels from several Skybox orders, prepared together by one picker.")
+        help="Picking wave: an order grouping parcels from several Shiplik orders, prepared together by one picker.")
     batch_state = fields.Selection(
         selection=[
             ('not_ready', "Not ready"),
@@ -139,7 +139,7 @@ class SkyboxPreparationOrder(models.Model):
     batch_id = fields.Many2one(
         comodel_name='skybox.preparation.order', string="Parent batch",
         index=True, ondelete='set null', copy=False,
-        help="Picking wave (batch) grouping this Skybox order.")
+        help="Picking wave (batch) grouping this Shiplik order.")
     batch_group = fields.Char(
         string="Batch grouping", compute='_compute_batch_group',
         store=True, index=True,
@@ -179,16 +179,16 @@ class SkyboxPreparationOrder(models.Model):
     cancel_requested_by = fields.Char(string="Cancellation requested by", readonly=True)
     cancel_requested_at = fields.Datetime(string="Cancellation requested on", readonly=True)
     cancel_reached_step = fields.Char(
-        string="Step known by Skybox", readonly=True,
-        help="Last step reported to Skybox at the time of the request.")
+        string="Step known by Shiplik", readonly=True,
+        help="Last step reported to Shiplik at the time of the request.")
     cancel_decision = fields.Selection(
         selection=[('CANCELLED', "Cancellation confirmed"), ('REFUSED', "Cancellation refused")],
         string="Decision to send", readonly=True,
-        help="Decision not accepted by Skybox yet: automatic retry.")
+        help="Decision not accepted by Shiplik yet: automatic retry.")
     cancel_refuse_message = fields.Char(
         string="Refusal reason",
-        help="Explanation sent to Skybox if the cancellation is refused.")
-    cancel_sync_message = fields.Char(string="Skybox response (cancellation)", readonly=True)
+        help="Explanation sent to Shiplik if the cancellation is refused.")
+    cancel_sync_message = fields.Char(string="Shiplik response (cancellation)", readonly=True)
     cancel_blocked = fields.Boolean(
         string="Cancellation pending", compute='_compute_cancel_blocked',
         help="This order or its grouped order is waiting for a cancellation decision.")
@@ -215,11 +215,11 @@ class SkyboxPreparationOrder(models.Model):
             ('sent', "Sent"),
             ('error', "Error"),
         ],
-        string="Skybox sending", default='none', readonly=True, tracking=True,
+        string="Shiplik sending", default='none', readonly=True, tracking=True,
     )
     pending_status = fields.Char(string="Step to send", readonly=True)
     last_sent_status = fields.Char(string="Last step sent", readonly=True)
-    sync_message = fields.Char(string="Skybox response", readonly=True)
+    sync_message = fields.Char(string="Shiplik response", readonly=True)
     sync_date = fields.Datetime(string="Last sending", readonly=True)
 
     line_ids = fields.One2many(
@@ -688,7 +688,7 @@ class SkyboxPreparationOrder(models.Model):
         for h in self.env['skybox.picking.history'].sudo().search(
                 [('picking_id', 'in', pickings.ids)]):
             # Lignes automatiques des evenements Skybox (deja "Colis traite").
-            if (h.note or '').startswith('Skybox '):
+            if (h.note or '').startswith(('Skybox ', 'Shiplik ')):
                 continue
             detail = " / ".join(filter(None, [
                 h.picking_id.name,
@@ -731,7 +731,7 @@ class SkyboxPreparationOrder(models.Model):
             nxt = (previous.sorted('id').filtered(lambda o, p=prev: o.id > p.id)[:1] or self)
             if prev.state == 'cancelled':
                 add(prev.cancelled_at, False, "Ordre annule",
-                    "Ordre %s annule%s - relance par Skybox : %s" % (
+                    "Ordre %s annule%s - relance par Shiplik : %s" % (
                         prev.name,
                         " (motif : %s)" % prev.cancel_reason if prev.cancel_reason else "",
                         nxt.name),
@@ -796,7 +796,7 @@ class SkyboxPreparationOrder(models.Model):
         # deja la ligne ci-dessus.
         for event in family.event_ids.filtered(lambda e: e.event_type != 'PREPARATION_ORDER'):
             add(event.occurred_at or event.received_at, False,
-                "Skybox : %s" % event.event_type,
+                "Shiplik : %s" % event.event_type,
                 " / ".join(filter(None, [event.ack_status, event.message])),
                 '', 'event')
 
@@ -913,7 +913,7 @@ class SkyboxPreparationOrder(models.Model):
             order.write({
                 'state': 'cancelled',
                 'cancelled_at': fields.Datetime.now(),
-                'cancel_reason': "Envoi refuse par Skybox : %s" % (order.sync_message or ''),
+                'cancel_reason': "Envoi refuse par Shiplik : %s" % (order.sync_message or ''),
             })
 
     @api.model
@@ -985,9 +985,9 @@ class SkyboxPreparationOrder(models.Model):
             'last_event_id': event.event_id,
         })
         order.message_post(body=(
-            "Skybox demande l'arret de l'ordre (%s) : %s. Etapes bloquees : "
+            "Shiplik demande l'arret de l'ordre (%s) : %s. Etapes bloquees : "
             "confirmez l'annulation (colis remis en stock) ou refusez-la."
-            % (data.get('requestedBy') or 'Skybox', reason or 'sans motif')))
+            % (data.get('requestedBy') or 'Shiplik', reason or 'sans motif')))
         return order, 'PENDING', "Ordre %s : annulation demandee, decision de l'entrepot a venir." % order_id
 
     def _cancel_target(self):
@@ -1082,7 +1082,7 @@ class SkyboxPreparationOrder(models.Model):
             return
         key, base = self.env['skybox.api.key']._skybox_wms_base()
         if not key:
-            self.cancel_sync_message = ("Aucune API externe Skybox configuree "
+            self.cancel_sync_message = ("Aucune API externe Shiplik configuree "
                                         "(Configuration > API management).")
             return
         auth_headers, params = key._build_request()
@@ -1094,7 +1094,7 @@ class SkyboxPreparationOrder(models.Model):
                                      headers=headers, params=params, timeout=15)
         except Exception as exc:  # noqa: BLE001
             _logger.warning("Skybox cancellation %s %s : %s", self.name, decision, exc)
-            self.cancel_sync_message = "Skybox injoignable, nouvel essai automatique: %s" % exc
+            self.cancel_sync_message = "Shiplik injoignable, nouvel essai automatique: %s" % exc
             return
         try:
             body = response.json()
@@ -1109,17 +1109,17 @@ class SkyboxPreparationOrder(models.Model):
 
         if 200 <= code < 300 or (code == 409 and err == 'NO_CANCELLATION'):
             if current == 'CANCELLED':
-                reason = self.cancel_reason or "Annulation demandee par Skybox"
-                self.cancel_sync_message = "Annulation confirmee par Skybox."
+                reason = self.cancel_reason or "Annulation demandee par Shiplik"
+                self.cancel_sync_message = "Annulation confirmee par Shiplik."
                 self._do_cancel(reason)
-                self.message_post(body="Annulation confirmee a Skybox (%s)." % self.env.user.name)
+                self.message_post(body="Annulation confirmee a Shiplik (%s)." % self.env.user.name)
                 return
             if code == 409:
-                note = ("Skybox n'a plus d'annulation en attente (etat Skybox: %s)."
+                note = ("Shiplik n'a plus d'annulation en attente (etat Shiplik: %s)."
                         % (current or '-'))
                 state = False
             else:
-                note = "Refus enregistre par Skybox : la preparation continue (%s)." % (
+                note = "Refus enregistre par Shiplik : la preparation continue (%s)." % (
                     current or '-')
                 state = 'refused'
             self.write({'cancel_state': state, 'cancel_decision': False,
@@ -1131,7 +1131,7 @@ class SkyboxPreparationOrder(models.Model):
                 self._send_status()
             return
         if code in (400, 404, 409):
-            reason = "Decision %s refusee par Skybox - HTTP %s %s : %s" % (
+            reason = "Decision %s refusee par Shiplik - HTTP %s %s : %s" % (
                 decision, code, err, message)
             self.write({'cancel_decision': False, 'cancel_sync_message': reason})
             self.message_post(body=reason)
@@ -1146,7 +1146,7 @@ class SkyboxPreparationOrder(models.Model):
         for order in self:
             if order._cancel_blocked():
                 raise UserError(
-                    _("Skybox requests the cancellation of order %s: confirm or refuse the cancellation before continuing.")
+                    _("Shiplik requests the cancellation of order %s: confirm or refuse the cancellation before continuing.")
                     % order._cancel_target().name)
             if order.state == 'cancelled':
                 raise UserError(_("Order %s is cancelled.") % order.name)
@@ -1506,7 +1506,7 @@ class SkyboxPreparationOrder(models.Model):
                 ok = order.sync_state == 'sent'
                 message = order.sync_message
             self.env.user._bus_send('simple_notification', {
-                'title': "Skybox" if ok else "Envoi Skybox",
+                'title': "Shiplik" if ok else "Envoi Shiplik",
                 'message': "%s : %s" % (order.name, message or ''),
                 'type': 'success' if ok else 'warning',
                 'sticky': False,
@@ -1525,7 +1525,7 @@ class SkyboxPreparationOrder(models.Model):
             try:
                 self.sudo().activity_schedule(
                     activity_type_id=todo.id if todo else False,
-                    summary="Envoi Skybox refuse",
+                    summary="Envoi Shiplik refuse",
                     note=message, user_id=user.id)
             except Exception:  # noqa: BLE001
                 _logger.exception("Skybox : alerte responsable impossible (%s)", self.name)
@@ -1566,7 +1566,7 @@ class SkyboxPreparationOrder(models.Model):
         key, base = self.env['skybox.api.key']._skybox_wms_base()
         now = fields.Datetime.now()
         if not key:
-            self.write({'sync_message': "Aucune API externe Skybox configuree "
+            self.write({'sync_message': "Aucune API externe Shiplik configuree "
                                         "(Configuration > API management).",
                         'sync_date': now})
             return
@@ -1579,7 +1579,7 @@ class SkyboxPreparationOrder(models.Model):
                                      headers=headers, params=params, timeout=15)
         except Exception as exc:  # noqa: BLE001
             _logger.warning("Skybox status %s %s : %s", self.name, status, exc)
-            self.write({'sync_message': "Skybox injoignable, nouvel essai "
+            self.write({'sync_message': "Shiplik injoignable, nouvel essai "
                                         "automatique: %s" % exc,
                         'sync_date': now})
             return
@@ -1595,7 +1595,7 @@ class SkyboxPreparationOrder(models.Model):
             self.write({
                 'sync_state': 'sent', 'pending_status': False,
                 'last_sent_status': status, 'sync_date': now,
-                'sync_message': "%s accepte par Skybox%s." % (
+                'sync_message': "%s accepte par Shiplik%s." % (
                     status, " (deja recu)" if body.get('duplicate') else ''),
             })
             return
@@ -1606,7 +1606,7 @@ class SkyboxPreparationOrder(models.Model):
             # l'entrepot decide (Confirmer l'annulation / Refuser).
             vals = {'sync_date': now,
                     'sync_message': "Etape %s bloquee : ordre annule ou en cours "
-                                    "d'annulation chez Skybox. %s" % (status, message)}
+                                    "d'annulation chez Shiplik. %s" % (status, message)}
             if self.cancel_state != 'requested':
                 vals.update({
                     'cancel_state': 'requested',
@@ -1614,7 +1614,7 @@ class SkyboxPreparationOrder(models.Model):
                     'cancel_reached_step': self.last_sent_status or False,
                     'cancel_decision': False,
                     'cancel_reason': self.cancel_reason or (
-                        "Skybox a refuse l'etape %s (ORDER_CANCELLED)." % status),
+                        "Shiplik a refuse l'etape %s (ORDER_CANCELLED)." % status),
                 })
             self.write(vals)
             self.message_post(body=vals['sync_message'])
@@ -1624,9 +1624,9 @@ class SkyboxPreparationOrder(models.Model):
             # refuse, un bug, ne doit pas annuler une vraie commande client).
             # Envoi en Erreur, etape gardee (bouton Renvoyer apres correction),
             # responsables alertes.
-            extra = (" (etat Skybox: %s)" % body.get('current')
+            extra = (" (etat Shiplik: %s)" % body.get('current')
                      if body.get('current') else '')
-            reason = "Envoi %s refuse par Skybox - HTTP %s %s : %s%s" % (
+            reason = "Envoi %s refuse par Shiplik - HTTP %s %s : %s%s" % (
                 status, code, err or '', message, extra)
             self.write({
                 'sync_state': 'error', 'sync_date': now, 'sync_message': reason,
@@ -1669,7 +1669,7 @@ class SkyboxPreparationOrderLine(models.Model):
     source_order_id = fields.Many2one(
         comodel_name='skybox.preparation.order', string="Source order",
         index=True, ondelete='cascade',
-        help="For a batch line: the Skybox order the parcel comes from.")
+        help="For a batch line: the Shiplik order the parcel comes from.")
     source_line_id = fields.Many2one(
         comodel_name='skybox.preparation.order.line', string="Source line",
         index=True, ondelete='cascade')

@@ -13,7 +13,7 @@ class ResUsers(models.Model):
     )
 
     is_skybox_picker = fields.Boolean(
-        string="Picker Skybox", compute='_compute_skybox_picker')
+        string="Picker Shiplik", compute='_compute_skybox_picker')
     skybox_connected = fields.Boolean(
         string="In the cycle", compute='_compute_skybox_picker')
     skybox_open_order_count = fields.Integer(

@@ -342,7 +342,7 @@ export class SkyboxStockItemsField extends Component {
 
 export const skyboxStockItemsField = {
     component: SkyboxStockItemsField,
-    displayName: _t("Parcels in stock (Skybox)"),
+    displayName: _t("Parcels in stock (Shiplik)"),
     supportedTypes: ["json"],
 };
 

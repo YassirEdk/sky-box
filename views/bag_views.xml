@@ -159,7 +159,7 @@
                                 </list>
                             </field>
                         </page>
-                        <page string="Skybox tracking" name="skybox_progress">
+                        <page string="Shiplik tracking" name="skybox_progress">
                             <group>
                                 <group string="Processing">
                                     <field name="skybox_bag_status"/>
@@ -187,7 +187,7 @@
                                    invisible="not skybox_remaining_tracking_numbers">
                                 <field name="skybox_remaining_tracking_numbers" nolabel="1" colspan="2"/>
                             </group>
-                            <group string="Parcel (Skybox JSON)"
+                            <group string="Parcel (Shiplik JSON)"
                                    invisible="not skybox_parcels_json or skybox_parcels_json == '[]'">
                                 <field name="skybox_parcels_json" nolabel="1" colspan="2"
                                        class="font-monospace"/>

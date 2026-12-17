@@ -80,11 +80,11 @@ class SkyboxApiKey(models.Model):
     # --- My API : callback Skybox -> Odoo (POST /skybox/events) ---
     partner_code = fields.Char(
         string="Partner code",
-        help="If set, the partnerCode field of Skybox events must match (e.g. ODOO_MA_TEST).",
+        help="If set, the partnerCode field of Shiplik events must match (e.g. ODOO_MA_TEST).",
     )
     callback_url = fields.Char(
         string="Callback URL", compute='_compute_callback_url',
-        help="URL to give to Skybox for sending events.",
+        help="URL to give to Shiplik for sending events.",
     )
 
     def _compute_callback_url(self):

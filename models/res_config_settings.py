@@ -45,12 +45,12 @@ class ResConfigSettings(models.TransientModel):
     skybox_warehouse_code = fields.Char(
         string="Warehouse code",
         config_parameter='skybox.warehouse_code',
-        help="Warehouse code sent in the warehouseCode field of calls to Skybox (e.g. WH-2026-00002). Set once here for the whole integration.")
+        help="Warehouse code sent in the warehouseCode field of calls to Shiplik (e.g. WH-2026-00002). Set once here for the whole integration.")
 
     skybox_timezone = fields.Selection(
         selection=_tz_get, string="Time zone",
         config_parameter=TIMEZONE_PARAM, default=DEFAULT_TIMEZONE,
-        help="Working time: all Odoo dates are shown in this time zone, whatever the computer's time zone, and dates sent to Skybox carry its offset (Skybox converts them to UTC).")
+        help="Working time: all Odoo dates are shown in this time zone, whatever the computer's time zone, and dates sent to Shiplik carry its offset (Shiplik converts them to UTC).")
 
     # Zones envoyees a Skybox dans les mouvements d'entrepot.
     skybox_zone_picking = fields.Char(

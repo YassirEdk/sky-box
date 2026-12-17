@@ -76,7 +76,7 @@ class SkyboxBagType(models.Model):
         """Bouton (Admin Skybox) de la liste des types de bag. Les lignes
         selectionnees sont ignorees : tous les types actifs sont traites."""
         if not self.env.user.has_group('skybox_custom.group_skybox_admin'):
-            raise AccessError("Reserve aux administrateurs Skybox.")
+            raise AccessError("Reserve aux administrateurs Shiplik.")
         deleted, kept, created = self.sudo()._skybox_reset_bags()
         lines = ["%s bag(s) supprime(s), %s cree(s) : %s." % (
             len(deleted), len(created), ", ".join(created) or "-")]

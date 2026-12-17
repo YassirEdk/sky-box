@@ -8,7 +8,7 @@ from .skybox_event import parse_skybox_datetime, to_float, to_int
 class SkyboxParcel(models.Model):
     """Colis traite par Skybox (PARCEL_PROCESSED / PARCEL_UPDATED)."""
     _name = 'skybox.parcel'
-    _description = "Skybox parcel"
+    _description = "Shiplik parcel"
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'write_date desc, id desc'
     _rec_name = 'tracking_number'
@@ -26,7 +26,7 @@ class SkyboxParcel(models.Model):
         help="Bin where the parcel is stored. Choosing it here stores the reception (Stored status), like the 'Store' scan of the mobile app.")
     last_event_at = fields.Datetime(
         string="Last update", readonly=True,
-        help="Date and time of the last update sent by Skybox.")
+        help="Date and time of the last update sent by Shiplik.")
     event_ids = fields.One2many(
         comodel_name='skybox.event', inverse_name='parcel_id',
         string="Events",
@@ -76,7 +76,7 @@ class SkyboxParcel(models.Model):
         actions = dict(History._fields['action']._description_selection(self.env))
         for h in History.search([('picking_id', 'in', pickings.ids)]):
             # Lignes automatiques des evenements Skybox (deja "Colis traite").
-            if (h.note or '').startswith('Skybox '):
+            if (h.note or '').startswith(('Skybox ', 'Shiplik ')):
                 continue
             add(h.date, "Reception - %s" % actions.get(h.action, h.action),
                 " / ".join(filter(None, [
@@ -564,13 +564,13 @@ class SkyboxParcel(models.Model):
             if moved:
                 picking._log_history(
                     'moved', bag=bag,
-                    note="Mis dans le bag %s par Skybox" % bag.name)
+                    note="Mis dans le bag %s par Shiplik" % bag.name)
             if parcel.picking_id != picking:
                 parcel.picking_id = picking
             picking._add_products(parcel.line_ids)
             picking._log_history(
                 'processed', bag=parcel.destination_bag_id,
-                note="Skybox %s (revision %s)" % (
+                note="Shiplik %s (revision %s)" % (
                     parcel.last_event_type or '', parcel.revision))
 
     def _apply_bag_progress(self, progress):
@@ -593,7 +593,7 @@ class SkyboxParcel(models.Model):
 
 class SkyboxParcelLine(models.Model):
     _name = 'skybox.parcel.line'
-    _description = "Skybox parcel item"
+    _description = "Shiplik parcel item"
     _order = 'parcel_id, line_no, id'
 
     parcel_id = fields.Many2one(

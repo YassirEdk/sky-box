@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 {
-    'name': "Skybox",
+    'name': "Shiplik",
     'summary': "Affecter chaque utilisateur a un entrepot specifique",
     'description': """
 Ajoute un champ Entrepot (warehouse_id) sur le modele res.users et permet

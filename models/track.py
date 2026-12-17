@@ -35,7 +35,7 @@ class SkyboxTrack(models.Model):
             ('order', "4. In preparation"),
         ],
         string="Phase", readonly=True,
-        help="Pre-alert (not received yet) -> Received at the warehouse -> Processed by Skybox -> In preparation -> (Shipped, in Past orders).")
+        help="Pre-alert (not received yet) -> Received at the warehouse -> Processed by Shiplik -> In preparation -> (Shipped, in Past orders).")
     progress = fields.Integer(string="Progress", readonly=True)
     name = fields.Char(string="Reference", readonly=True)
     tracking_numbers = fields.Char(string="Tracking", readonly=True)
@@ -177,7 +177,7 @@ class SkyboxTrack(models.Model):
 
             UNION ALL
 
-            -- 3. Receptions (pas encore traitees par Skybox)
+            -- 3. Receptions (pas encore traitees par Shiplik)
             SELECT r.id * 10 + 3, 'reception', 40, r.name, r.tracking_number,
                    r.client_id, r.suite_number, NULL, NULL, NULL, NULL,
                    CASE r.skybox_status

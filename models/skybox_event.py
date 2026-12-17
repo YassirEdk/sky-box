@@ -146,7 +146,7 @@ def to_int(value):
 
 class SkyboxEvent(models.Model):
     _name = 'skybox.event'
-    _description = "Skybox event"
+    _description = "Shiplik event"
     _order = 'id desc'
     _rec_name = 'event_id'
 
@@ -156,10 +156,10 @@ class SkyboxEvent(models.Model):
     partner_code = fields.Char(string="Partner code", readonly=True)
     occurred_at = fields.Datetime(
         string="Produced on", readonly=True,
-        help="occurredAt: when the business fact happened at Skybox (same on each resend).")
+        help="occurredAt: when the business fact happened at Shiplik (same on each resend).")
     enqueued_at = fields.Datetime(
         string="Queued on", readonly=True,
-        help="enqueuedAt: when Skybox queued the message for sending.")
+        help="enqueuedAt: when Shiplik queued the message for sending.")
     sent_at = fields.Datetime(string="Sent on", readonly=True)
     attempt = fields.Integer(string="Attempt", readonly=True)
     tracking_number = fields.Char(string="Tracking number", index=True, readonly=True)
@@ -215,7 +215,7 @@ class SkyboxEvent(models.Model):
 
     _sql_constraints = [
         ('event_id_uniq', 'unique(event_id)',
-         "A Skybox event with this eventId already exists."),
+         "A Shiplik event with this eventId already exists."),
     ]
 
     # ------------------------------------------------------------------
