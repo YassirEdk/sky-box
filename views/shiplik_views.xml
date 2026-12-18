@@ -180,6 +180,7 @@
                             <field name="courier_id" invisible="not shipped"/>
                             <field name="shipped_at" invisible="not shipped"/>
                             <field name="shipped_by" invisible="not shipped"/>
+                            <field name="delivery_id" invisible="not delivery_id"/>
                         </group>
                         <group string="Backoffice">
                             <field name="shiplik_state" widget="badge"

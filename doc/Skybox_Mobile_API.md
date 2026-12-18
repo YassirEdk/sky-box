@@ -477,11 +477,13 @@ Body:
 Success:
 ```json
 {"success": true, "courier": {"courier_id": 3, "name": "ARAS Global", "code": "ARAS"},
- "agent": "Agent 1", "date": "2026-12-18 11:20:00", "count": 2, "parcels": 7,
+ "agent": "Agent 1", "date": "2026-12-18 11:20:00", "delivery": "WH/OUT/00001",
+ "count": 2, "parcels": 7,
  "cartons": [ ... same format as /handover/check ... ],
  "orders_shipped": [{"order_id": 12, "order": "PO-0012"}],
  "orders_waiting": [{"order_id": 13, "order": "PO-0013", "missing_cartons": ["CTN-00044"]}]}
 ```
+`delivery`: the Odoo delivery (WH/OUT) created for this handover; it groups the cartons handed over together (Shiplik › Expédition › Livraisons).
 `orders_waiting`: orders with parcels still in other cartons not handed over yet; they become Shipped when the last carton is handed over.
 Errors: `missing_courier`, `courier_not_found`, `missing_cartons`, `cartons_refused`, `handover_refused` (+ `message`).
 

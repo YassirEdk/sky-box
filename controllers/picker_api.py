@@ -1077,6 +1077,7 @@ class SkyboxPickerApi(SkyboxLoginController):
                         'code': courier.code or None},
             'agent': user.name,
             'date': _dt(fields.Datetime.now()),
+            'delivery': cartons[:1].delivery_id.name or None,
             'count': len(cartons),
             'parcels': len(cartons.line_ids),
             'cartons': [self._handover_carton_dict(c) for c in cartons],

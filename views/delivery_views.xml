@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Expedition > Livraisons : livraisons Odoo (WH/OUT) des remises au
+         transporteur -> cartons -> colis du carton. -->
+    <record id="view_skybox_delivery_list" model="ir.ui.view">
+        <field name="name">stock.picking.skybox.delivery.list</field>
+        <field name="model">stock.picking</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Deliveries" create="0" delete="0">
+                <field name="name"/>
+                <field name="skybox_carton_count" sum="Total"/>
+                <field name="skybox_carton_parcel_count" optional="hide" sum="Total"/>
+                <field name="courier_id" string="Transporter" optional="hide"/>
+                <field name="user_id" string="Agent" optional="hide"/>
+                <field name="date_done" string="Handed over on" optional="hide"/>
+                <field name="state" widget="badge" optional="hide"
+                       decoration-success="state == 'done'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_skybox_delivery_form" model="ir.ui.view">
+        <field name="name">stock.picking.skybox.delivery.form</field>
+        <field name="model">stock.picking</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form string="Delivery" create="0" edit="0" delete="0">
+                <header>
+                    <field name="state" widget="statusbar" statusbar_visible="done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="courier_id" string="Transporter" readonly="1"/>
+                            <field name="user_id" string="Agent" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="date_done" string="Handed over on" readonly="1"/>
+                            <field name="skybox_carton_count" readonly="1"/>
+                            <field name="skybox_carton_parcel_count" readonly="1"/>
+                        </group>
+                    </group>
+                    <field name="skybox_carton_ids" readonly="1" nolabel="1"
+                           context="{'form_view_ref': 'skybox_custom.view_skybox_expedition_carton_form'}">
+                        <list>
+                            <field name="name"/>
+                            <field name="parcel_count"/>
+                            <field name="weight_kg"/>
+                            <field name="shipped_at"/>
+                        </list>
+                    </field>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_skybox_delivery_search" model="ir.ui.view">
+        <field name="name">stock.picking.skybox.delivery.search</field>
+        <field name="model">stock.picking</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="skybox_carton_ids" string="Carton code"
+                       filter_domain="[('skybox_carton_ids.name', 'ilike', self)]"/>
+                <field name="skybox_carton_ids" string="Parcel"
+                       filter_domain="['|', ('skybox_carton_ids.line_ids.tracking_number', 'ilike', self), ('skybox_carton_ids.line_ids.skybill_number', 'ilike', self)]"/>
+                <field name="courier_id" string="Transporter"/>
+                <group expand="0" string="Group by">
+                    <filter name="group_courier" string="Transporter" context="{'group_by': 'courier_id'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'date_done:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_skybox_delivery" model="ir.actions.act_window">
+        <field name="name">Deliveries</field>
+        <field name="res_model">stock.picking</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_skybox_delivery_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_skybox_delivery_form')})]"/>
+        <field name="search_view_id" ref="view_skybox_delivery_search"/>
+        <field name="domain">[('picking_type_code', '=', 'outgoing')]</field>
+        <field name="context">{'create': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No delivery yet</p>
+            <p>A delivery (WH/OUT) is created each time cartons are handed over to a transporter in the mobile app.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_skybox_deliveries"
+              name="Deliveries"
+              parent="menu_skybox_past_order"
+              action="action_skybox_delivery"
+              sequence="20"/>
+</odoo>

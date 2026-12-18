@@ -49,6 +49,7 @@ entrepots disponibles dans le module Inventory.
         'views/print_job_views.xml',
         'data/carton_sequence.xml',
         'views/shiplik_views.xml',
+        'views/delivery_views.xml',
         'data/shiplik_cron.xml',
         'data/printer_cron.xml',
         'data/preparation_order_data.xml',

@@ -551,6 +551,8 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_bag_form
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_receipts_picking_form
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_reception_search
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_list
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_form
 msgid "Agent"
 msgstr ""
 
@@ -1118,6 +1120,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_prep_board__expedition_bag
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_preparation_order__package_code
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_past_colis_search
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_search
 msgid "Carton code"
 msgstr ""
 
@@ -1577,6 +1580,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_receipts_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_reception_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_search
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_search
 msgid "Day"
 msgstr ""
 
@@ -2256,6 +2260,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_reception_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_track_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_search
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_search
 msgid "Group by"
 msgstr ""
 
@@ -3962,7 +3967,6 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.actions.act_window,name:skybox_custom.action_skybox_past_order
-#: model:ir.ui.menu,name:skybox_custom.menu_skybox_past_order
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_past_colis_list
 msgid "Past orders"
 msgstr ""
@@ -5024,6 +5028,7 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.ui.menu,name:skybox_custom.menu_skybox_shipping
+#: model:ir.ui.menu,name:skybox_custom.menu_skybox_past_order
 msgid "Shipping"
 msgstr ""
 
@@ -6359,11 +6364,16 @@ msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_expedition_carton__courier_id
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_list
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_form
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_search
 msgid "Transporter"
 msgstr ""
 
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_expedition_carton__shipped_at
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_list
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_form
 msgid "Handed over on"
 msgstr ""
 
@@ -6387,4 +6397,52 @@ msgstr ""
 #: model:ir.actions.act_window,name:skybox_custom.action_skybox_stock_parcels
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_list
 msgid "Parcel list"
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.model.fields,field_description:skybox_custom.field_stock_picking__skybox_carton_ids
+#: model:ir.model.fields,field_description:skybox_custom.field_stock_picking__skybox_carton_count
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_form
+#: model:ir.ui.menu,name:skybox_custom.menu_skybox_shipping_cartons
+msgid "Cartons"
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.model.fields,field_description:skybox_custom.field_stock_picking__skybox_carton_parcel_count
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_form
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_list
+msgid "Parcels shipped"
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.model.fields,field_description:skybox_custom.field_skybox_expedition_carton__delivery_id
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_form
+msgid "Delivery"
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.model.fields,help:skybox_custom.field_skybox_expedition_carton__delivery_id
+msgid "Odoo delivery (WH/OUT) of the handover that shipped this carton."
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.actions.act_window,name:skybox_custom.action_skybox_delivery
+#: model:ir.ui.menu,name:skybox_custom.menu_skybox_deliveries
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_list
+msgid "Deliveries"
+msgstr ""
+
+#. module: skybox_custom
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_search
+msgid "Parcel"
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.actions.act_window,help:skybox_custom.action_skybox_delivery
+msgid "No delivery yet"
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.actions.act_window,help:skybox_custom.action_skybox_delivery
+msgid "A delivery (WH/OUT) is created each time cartons are handed over to a transporter in the mobile app."
 msgstr ""

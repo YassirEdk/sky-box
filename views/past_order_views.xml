@@ -62,11 +62,20 @@
         </field>
     </record>
 
-    <menuitem id="menu_skybox_past_order"
-              name="Past orders"
-              parent="menu_skybox_root"
+    <!-- Expedition : Cartons (colis expedies par carton) + Livraisons
+         (delivery_views.xml). -->
+    <record id="menu_skybox_past_order" model="ir.ui.menu">
+        <field name="name">Shipping</field>
+        <field name="parent_id" ref="menu_skybox_root"/>
+        <field name="action" eval="False"/>
+        <field name="sequence">16</field>
+    </record>
+
+    <menuitem id="menu_skybox_shipping_cartons"
+              name="Cartons"
+              parent="menu_skybox_past_order"
               action="action_skybox_past_order"
-              sequence="16"/>
+              sequence="10"/>
 
     <!-- Pop-up historique d'un colis -->
     <record id="view_skybox_colis_history_form" model="ir.ui.view">
