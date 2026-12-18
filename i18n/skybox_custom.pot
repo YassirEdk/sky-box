@@ -1039,6 +1039,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:skybox_custom.field_stock_picking__courier_id
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_courier_form
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_prealerte_search
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_search
 msgid "Carrier"
 msgstr ""
 
@@ -1574,6 +1575,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_login_log_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_receipts_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_reception_search
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_search
 msgid "Day"
 msgstr ""
 
@@ -2252,6 +2254,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_receipts_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_reception_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_track_search
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_search
 msgid "Group by"
 msgstr ""
 
@@ -2814,6 +2817,8 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_location_search_skybox_stock
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_ready_line_list
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_receipts_picking_form
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_list
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_search
 msgid "Location"
 msgstr ""
 
@@ -4479,6 +4484,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_event__received_at
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_bag_form
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_reception_form
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_list
 msgid "Received on"
 msgstr ""
 
@@ -4530,6 +4536,8 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_parcel_form
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_receipts_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_reception_form
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_list
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_search
 msgid "Reception"
 msgstr ""
 
@@ -5425,6 +5433,9 @@ msgstr ""
 #: model:ir.actions.act_window,name:skybox_custom.action_skybox_stock_locations
 #: model:ir.ui.menu,name:skybox_custom.menu_skybox_stock
 #: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
+#: model:ir.ui.menu,name:skybox_custom.menu_skybox_stock_list
+#: model:ir.actions.act_window,name:skybox_custom.action_skybox_stock_parcels
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_list
 msgid "Stock"
 msgstr ""
 
@@ -6361,4 +6372,14 @@ msgstr ""
 #. module: skybox_custom
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_expedition_carton__shipped_by
 msgid "Handed over by"
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.ui.menu,name:skybox_custom.menu_skybox_stock_board
+msgid "Visualization"
+msgstr ""
+
+#. module: skybox_custom
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_search
+msgid "Client"
 msgstr ""

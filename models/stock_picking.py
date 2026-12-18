@@ -56,6 +56,32 @@ class StockPicking(models.Model):
     history_count = fields.Integer(
         string="History", compute='_compute_history_count',
     )
+    skybox_picked = fields.Boolean(
+        string="Picked for an order", compute='_compute_skybox_picked',
+        search='_search_skybox_picked',
+        help="Parcel picked (PICKED) for a preparation order: no longer on the shelf.")
+
+    @api.model
+    def _skybox_picked_trackings(self):
+        """Trackings preleves pour un ordre en cours (comme le tableau Stock)."""
+        lines = self.env['skybox.preparation.order.line'].sudo().search([
+            ('pick_state', '=', 'PICKED'),
+            ('order_id.is_group', '=', False),
+            ('order_id.state', '!=', 'cancelled'),
+        ])
+        return set(filter(None, lines.mapped('tracking_number')))
+
+    def _compute_skybox_picked(self):
+        picked = self._skybox_picked_trackings()
+        for picking in self:
+            picking.skybox_picked = picking.tracking_number in picked
+
+    def _search_skybox_picked(self, operator, value):
+        if operator not in ('=', '!='):
+            raise UserError(_("Unsupported search on this field."))
+        picked = list(self._skybox_picked_trackings())
+        positive = (operator == '=') == bool(value)
+        return [('tracking_number', 'in' if positive else 'not in', picked)]
 
     @api.depends('picking_type_id', 'partner_id')
     def _compute_location_id(self):

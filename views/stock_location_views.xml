@@ -82,10 +82,78 @@
         </field>
     </record>
 
-    <menuitem id="menu_skybox_stock"
-              name="Stock"
-              parent="menu_skybox_root"
+    <!-- Liste des colis en stock (selection, export), comme Inventaire -->
+    <record id="view_skybox_stock_parcel_list" model="ir.ui.view">
+        <field name="name">skybox.stock.parcel.list</field>
+        <field name="model">stock.picking</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Stock" create="0" edit="0" delete="0" default_order="location_dest_id, create_date">
+                <field name="location_dest_id" string="Location"/>
+                <field name="tracking_number"/>
+                <field name="client_id"/>
+                <field name="suite_number" optional="show"/>
+                <field name="courier_id" optional="show"/>
+                <field name="skybox_reception_id" string="Reception" optional="show"/>
+                <field name="bag" optional="hide"/>
+                <field name="create_date" string="Received on" optional="show"/>
+                <field name="skybox_status" widget="badge" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_skybox_stock_parcel_search" model="ir.ui.view">
+        <field name="name">skybox.stock.parcel.search</field>
+        <field name="model">stock.picking</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="tracking_number"/>
+                <field name="client_id"/>
+                <field name="suite_number"/>
+                <field name="location_dest_id" string="Location"/>
+                <field name="courier_id"/>
+                <field name="skybox_reception_id" string="Reception"/>
+                <group expand="0" string="Group by">
+                    <filter name="group_location" string="Location" context="{'group_by': 'location_dest_id'}"/>
+                    <filter name="group_client" string="Client" context="{'group_by': 'client_id'}"/>
+                    <filter name="group_courier" string="Carrier" context="{'group_by': 'courier_id'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'create_date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_skybox_stock_parcels" model="ir.actions.act_window">
+        <field name="name">Stock</field>
+        <field name="res_model">stock.picking</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_skybox_stock_parcel_list"/>
+        <field name="search_view_id" ref="view_skybox_stock_parcel_search"/>
+        <!-- Memes colis que la visualisation : ranges (Stored), pas encore
+             expedies, dans un emplacement affiche dans Stock. -->
+        <field name="domain">[('picking_type_code', '=', 'incoming'), ('skybox_status', '=', 'stored'), ('skybox_past', '=', False), ('state', '!=', 'cancel'), ('location_dest_id.skybox_show_in_stock', '=', True), ('skybox_picked', '=', False)]</field>
+        <field name="context">{'create': False}</field>
+    </record>
+
+    <!-- Menu Stock : Visualisation (tableau par zone) + Stock (liste) -->
+    <record id="menu_skybox_stock" model="ir.ui.menu">
+        <field name="name">Stock</field>
+        <field name="parent_id" ref="menu_skybox_root"/>
+        <field name="action" eval="False"/>
+        <field name="sequence">17</field>
+    </record>
+
+    <menuitem id="menu_skybox_stock_board"
+              name="Visualization"
+              parent="menu_skybox_stock"
               action="action_skybox_stock_locations"
-              sequence="17"/>
+              sequence="10"/>
+
+    <menuitem id="menu_skybox_stock_list"
+              name="Stock"
+              parent="menu_skybox_stock"
+              action="action_skybox_stock_parcels"
+              sequence="20"/>
 
 </odoo>
