@@ -151,7 +151,6 @@
                        decoration-success="shiplik_state == 'sent'"
                        decoration-warning="shiplik_state == 'pending'"
                        decoration-danger="shiplik_state in ('refused', 'locked')"/>
-                <field name="shiplik_bag_number" optional="show"/>
                 <field name="shiplik_code" optional="hide"/>
             </list>
         </field>
@@ -187,7 +186,6 @@
                                    decoration-success="shiplik_state == 'sent'"
                                    decoration-warning="shiplik_state == 'pending'"
                                    decoration-danger="shiplik_state in ('refused', 'locked')"/>
-                            <field name="shiplik_bag_number"/>
                             <field name="shiplik_status"/>
                             <field name="shiplik_code"/>
                             <field name="shiplik_message"/>
