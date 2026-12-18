@@ -88,7 +88,7 @@
         <field name="model">stock.picking</field>
         <field name="priority">90</field>
         <field name="arch" type="xml">
-            <list string="Stock" create="0" edit="0" delete="0" default_order="location_dest_id, create_date">
+            <list string="Parcels in stock" create="0" edit="0" delete="0" default_order="location_dest_id, create_date">
                 <field name="location_dest_id" string="Location"/>
                 <field name="tracking_number"/>
                 <field name="client_id"/>
@@ -125,7 +125,7 @@
     </record>
 
     <record id="action_skybox_stock_parcels" model="ir.actions.act_window">
-        <field name="name">Stock</field>
+        <field name="name">Parcels in stock</field>
         <field name="res_model">stock.picking</field>
         <field name="view_mode">list,form</field>
         <field name="view_id" ref="view_skybox_stock_parcel_list"/>
@@ -151,7 +151,7 @@
               sequence="10"/>
 
     <menuitem id="menu_skybox_stock_list"
-              name="Stock"
+              name="Parcels in stock"
               parent="menu_skybox_stock"
               action="action_skybox_stock_parcels"
               sequence="20"/>

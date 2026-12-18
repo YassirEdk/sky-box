@@ -3893,6 +3893,9 @@ msgstr "Colis"
 #. odoo-javascript
 #: code:addons/skybox_custom/static/src/xml/stock_warehouse_board.xml:0
 #: model:ir.model.fields,field_description:skybox_custom.field_stock_location__skybox_stock_items
+#: model:ir.ui.menu,name:skybox_custom.menu_skybox_stock_list
+#: model:ir.actions.act_window,name:skybox_custom.action_skybox_stock_parcels
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_list
 msgid "Parcels in stock"
 msgstr "Colis en stock"
 
@@ -5434,9 +5437,6 @@ msgstr "Étapes"
 #: model:ir.actions.act_window,name:skybox_custom.action_skybox_stock_locations
 #: model:ir.ui.menu,name:skybox_custom.menu_skybox_stock
 #: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
-#: model:ir.ui.menu,name:skybox_custom.menu_skybox_stock_list
-#: model:ir.actions.act_window,name:skybox_custom.action_skybox_stock_parcels
-#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_stock_parcel_list
 msgid "Stock"
 msgstr ""
 
