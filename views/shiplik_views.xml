@@ -141,6 +141,9 @@
                 <field name="name"/>
                 <field name="parcel_count"/>
                 <field name="closed"/>
+                <field name="shipped" optional="show"/>
+                <field name="courier_id" optional="show"/>
+                <field name="shipped_at" optional="show"/>
                 <field name="weight_kg"/>
                 <field name="created_by" optional="show"/>
                 <field name="create_date" string="Created on" optional="show"/>
@@ -173,6 +176,10 @@
                             <field name="closed"/>
                             <field name="weight_kg"/>
                             <field name="created_by"/>
+                            <field name="shipped"/>
+                            <field name="courier_id" invisible="not shipped"/>
+                            <field name="shipped_at" invisible="not shipped"/>
+                            <field name="shipped_by" invisible="not shipped"/>
                         </group>
                         <group string="Backoffice">
                             <field name="shiplik_state" widget="badge"

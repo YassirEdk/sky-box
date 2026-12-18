@@ -4997,6 +4997,7 @@ msgstr "Statut expédition"
 #. module: skybox_custom
 #: model:ir.model.fields.selection,name:skybox_custom.selection__skybox_preparation_order__state__dispatched
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_preparation_order_form
+#: model:ir.model.fields,field_description:skybox_custom.field_skybox_expedition_carton__shipped
 msgid "Shipped"
 msgstr "Expédié"
 
@@ -6347,3 +6348,18 @@ msgid ""
 "Printed on the label of every closed carton, under the carton code and the "
 "number of parcels."
 msgstr "Imprimée sur l'étiquette de chaque carton fermé, sous le code carton et le nombre de colis."
+
+#. module: skybox_custom
+#: model:ir.model.fields,field_description:skybox_custom.field_skybox_expedition_carton__courier_id
+msgid "Transporter"
+msgstr "Transporteur"
+
+#. module: skybox_custom
+#: model:ir.model.fields,field_description:skybox_custom.field_skybox_expedition_carton__shipped_at
+msgid "Handed over on"
+msgstr "Remis le"
+
+#. module: skybox_custom
+#: model:ir.model.fields,field_description:skybox_custom.field_skybox_expedition_carton__shipped_by
+msgid "Handed over by"
+msgstr "Remis par"

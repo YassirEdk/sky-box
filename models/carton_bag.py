@@ -11,6 +11,7 @@ import base64
 import io
 
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 
 class SkyboxCartonBag(models.Model):
@@ -50,6 +51,90 @@ class SkyboxExpeditionCarton(models.Model):
 
     bag_session_ids = fields.One2many('skybox.carton.bag', 'carton_id',
                                       string="Carton bags")
+    # Remise au transporteur (handover, app mobile)
+    shipped = fields.Boolean(string="Shipped", readonly=True, copy=False, index=True)
+    courier_id = fields.Many2one('skybox.courier', string="Transporter",
+                                 readonly=True, copy=False)
+    shipped_at = fields.Datetime(string="Handed over on", readonly=True, copy=False)
+    shipped_by = fields.Many2one('res.users', string="Handed over by",
+                                 readonly=True, copy=False)
+
+    # ------------------------------------------------------------------
+    # Remise au transporteur
+    # ------------------------------------------------------------------
+    def _handover_orders(self):
+        """Ordres Skybox a expedier pour ces cartons (commande groupee a la
+        place de ses ordres : c'est elle qui passe en Expedie)."""
+        Order = self.env['skybox.preparation.order']
+        orders = Order
+        for order in self.line_ids.order_id:
+            orders |= order.parent_id or order
+        return orders
+
+    @api.model
+    def _handover_parcels(self, order):
+        """Colis qui partent pour cet ordre (ordres d'une commande groupee)."""
+        orders = order.child_ids.filtered(lambda c: c.state != 'cancelled') \
+            if order.is_group else order
+        lines = self.env['skybox.preparation.order.line']
+        for o in orders:
+            lines |= o._express_boxes()
+        return lines
+
+    def _handover_error(self):
+        """None si le carton peut etre remis, sinon (code erreur, message)."""
+        self.ensure_one()
+        if self.shipped:
+            return ('carton_already_shipped', "Le carton %s est deja remis a %s le %s." % (
+                self.name, self.courier_id.name or '?',
+                fields.Datetime.to_string(
+                    fields.Datetime.context_timestamp(self, self.shipped_at))
+                if self.shipped_at else '?'))
+        if not self.closed:
+            return ('carton_not_closed', "Le carton %s n'est pas ferme." % self.name)
+        if not self.line_ids:
+            return ('carton_empty', "Le carton %s est vide." % self.name)
+        for order in self._handover_orders():
+            if order.state == 'cancelled':
+                return ('order_cancelled', "L'ordre %s du carton est annule." % order.name)
+            if order.state in ('new', 'picking', 'picked'):
+                return ('order_not_packed', "L'ordre %s du carton n'est pas emballe." % order.name)
+            if order._cancel_blocked():
+                return ('cancel_requested', "Shiplik demande l'annulation de l'ordre %s." % order.name)
+        return None
+
+    def _handover(self, courier, user):
+        """Remise des cartons au transporteur : cartons Expedies, puis chaque
+        ordre dont tous les colis sont dans des cartons remis passe en
+        Expedie (Packed / Pret -> Expedie, DISPATCHED envoye a Shiplik).
+        Retourne (ordres expedies, ordres qui attendent d'autres cartons)."""
+        for carton in self:
+            error = carton._handover_error()
+            if error:
+                raise UserError(error[1])
+        self.write({'shipped': True, 'courier_id': courier.id,
+                    'shipped_at': fields.Datetime.now(), 'shipped_by': user.id})
+        Order = self.env['skybox.preparation.order']
+        shipped, waiting = Order, Order
+        for order in self._handover_orders():
+            if order.state == 'dispatched':
+                continue
+            parcels = self._handover_parcels(order)
+            if not parcels or any(not l.carton_id.shipped for l in parcels):
+                waiting |= order
+                continue
+            trackings = order.express_tracking_number or ", ".join(dict.fromkeys(
+                filter(None, parcels.mapped('express_tracking_number'))))
+            order.write({'carrier': courier.name,
+                         'carrier_tracking_number': trackings or False})
+            order._go_to('dispatched')
+            shipped |= order
+        return shipped, waiting
+
+    def _reopen(self):
+        if self.filtered('shipped'):
+            raise UserError("Carton remis au transporteur : il ne peut plus etre rouvert.")
+        return super()._reopen()
 
     def _carton_label_pdf(self):
         """Etiquette 10x15 du carton : Shiplik, code carton + code-barres,

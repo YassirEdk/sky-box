@@ -440,6 +440,51 @@ Errors: `carton_closed`, `weight_required` (parcel weights unknown → send `wei
 | `/skybox/api/carton/remove` | `{"carton", "code"}` | remove a wrong scan |
 | `/skybox/api/carton/reopen` | `{"carton"}` | reopen a closed carton (if the backoffice did not lock it) |
 
+### 7.7 Handover to the transporter (role: packer)
+**Flow:** choose the transporter → scan each carton (checked one by one) → confirm once.
+All scanned cartons become **Shipped**; every order whose parcels are all in handed-over cartons becomes **Shipped** (Packed or Ready → Shipped, Shiplik receives DISPATCHED, parcels move to *Colis expédiés*).
+A handed-over carton can no longer be reopened.
+
+#### `POST /skybox/api/handover/couriers`
+Body `{}` → the transporters of the *Transporteurs* menu.
+```json
+{"success": true, "count": 2,
+ "couriers": [{"courier_id": 3, "name": "ARAS Global", "code": "ARAS"}]}
+```
+
+#### `POST /skybox/api/handover/check` — scan one carton (no write)
+Body `{"carton": "CTN-00042"}`
+```json
+{"success": true, "carton_id": 42, "carton": "CTN-00042", "closed": true, "shipped": false,
+ "count": 4, "weight_kg": 12.4, "courier": null, "shipped_at": null,
+ "orders": [{"order_id": 12, "order": "PO-0012", "state": "packed", "client": "…"}],
+ "parcels": [{"parcel": "1Z999…", "order": "PO-0012", "express_tracking_number": "3023650…"}]}
+```
+Add the carton to the list on screen only when `success` is `true`. Errors (with `message` to show):
+`missing_carton_code`, `carton_not_found`, `carton_not_closed`, `carton_empty`, `carton_already_shipped` (+ `courier`, `shipped_at`), `order_not_packed`, `order_cancelled`, `cancel_requested`.
+
+#### `POST /skybox/api/handover` — confirm
+Body:
+```json
+{"courier_id": 3, "cartons": ["CTN-00042", "CTN-00043"]}
+```
+(or `"courier": "ARAS"`: code or name of the transporter.)
+**All or nothing:** if one carton is refused, nothing changes:
+```json
+{"success": false, "error": "cartons_refused", "message": "Le carton CTN-00043 n'est pas ferme.",
+ "refused": [{"carton": "CTN-00043", "error": "carton_not_closed", "message": "…"}]}
+```
+Success:
+```json
+{"success": true, "courier": {"courier_id": 3, "name": "ARAS Global", "code": "ARAS"},
+ "agent": "Agent 1", "date": "2026-12-18 11:20:00", "count": 2, "parcels": 7,
+ "cartons": [ ... same format as /handover/check ... ],
+ "orders_shipped": [{"order_id": 12, "order": "PO-0012"}],
+ "orders_waiting": [{"order_id": 13, "order": "PO-0013", "missing_cartons": ["CTN-00044"]}]}
+```
+`orders_waiting`: orders with parcels still in other cartons not handed over yet; they become Shipped when the last carton is handed over.
+Errors: `missing_courier`, `courier_not_found`, `missing_cartons`, `cartons_refused`, `handover_refused` (+ `message`).
+
 ## 8. Track (any Skybox role)
 
 ### `POST /skybox/api/track`
@@ -482,4 +527,7 @@ PICKING (picker)         /orders (every minute) → /order/scan × N → Picked
         │
 PACKING (packer)         /carton/new → [ /carton/bag/open → /carton/scan × N
                          → /carton/bag/close ] × bags → /carton/close
+        │
+HANDOVER (packer)        /handover/couriers → /handover/check × cartons
+                         → /handover  (cartons + orders → Shipped)
 ```

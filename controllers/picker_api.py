@@ -955,6 +955,141 @@ class SkyboxPickerApi(SkyboxLoginController):
                     sync_message=order.sync_message or None)
 
 
+    # ------------------------------------------------------------------
+    # Remise au transporteur (handover) : scan des cartons -> Expedie
+    # ------------------------------------------------------------------
+    def _handover_carton_dict(self, carton):
+        orders = carton._handover_orders()
+        return {
+            'carton_id': carton.id,
+            'carton': carton.name,
+            'closed': carton.closed,
+            'shipped': carton.shipped,
+            'count': len(carton.line_ids),
+            'weight_kg': carton.weight_kg or None,
+            'courier': carton.courier_id.name or None,
+            'shipped_at': _dt(carton.shipped_at),
+            'orders': [{'order_id': o.id, 'order': o.name, 'state': o.state,
+                        'client': o.partner_id.name or o.ship_to_name or None}
+                       for o in orders],
+            'parcels': [{'parcel': l.tracking_number or None,
+                         'order': l.order_id.name,
+                         'express_tracking_number': l.express_tracking_display or None}
+                        for l in carton.line_ids.sorted('id')],
+        }
+
+    def _handover_check(self, env, code):
+        """(carton, erreur) pour un code carton scanne."""
+        code = (code or '').strip()
+        if not code:
+            return None, {'success': False, 'error': 'missing_carton_code'}
+        carton = env['skybox.expedition.carton'].search([('name', '=ilike', code)], limit=1)
+        if not carton:
+            return None, {'success': False, 'error': 'carton_not_found', 'carton': code,
+                          'message': "Carton %s introuvable." % code}
+        error = carton._handover_error()
+        if error:
+            return carton, dict(self._handover_carton_dict(carton), success=False,
+                                error=error[0], message=error[1])
+        return carton, None
+
+    @http.route('/skybox/api/handover/couriers', type='json', auth='public',
+                methods=['POST'], csrf=False)
+    def api_handover_couriers(self, **kwargs):
+        """Transporteurs actifs (menu Transporteurs) pour la remise. Corps : {}."""
+        user, error = self._agent(kwargs)
+        if error:
+            return error
+        couriers = self._agent_env(user)['skybox.courier'].search([])
+        return {'success': True, 'count': len(couriers),
+                'couriers': [{'courier_id': c.id, 'name': c.name, 'code': c.code or None}
+                             for c in couriers]}
+
+    @http.route('/skybox/api/handover/check', type='json', auth='public',
+                methods=['POST'], csrf=False)
+    def api_handover_check(self, **kwargs):
+        """Scan d'un carton a remettre : verifie qu'il existe, est ferme et pas
+        encore remis (rien n'est modifie). Corps : {"carton": "CTN-00042"}."""
+        user, error = self._agent(kwargs)
+        if error:
+            return error
+        carton, error = self._handover_check(self._agent_env(user), self._carton_code(kwargs))
+        if error:
+            return error
+        return dict(self._handover_carton_dict(carton), success=True)
+
+    @http.route('/skybox/api/handover', type='json', auth='public',
+                methods=['POST'], csrf=False)
+    def api_handover(self, **kwargs):
+        """Remise des cartons scannes au transporteur (tout ou rien).
+        Corps : {"courier_id": 3, "cartons": ["CTN-00042", "CTN-00043"]}
+        (ou "courier": code / nom du transporteur).
+        Cartons -> Expedies ; chaque ordre dont tous les colis sont dans des
+        cartons remis passe en Expedie (DISPATCHED envoye a Shiplik)."""
+        user, error = self._agent(kwargs)
+        if error:
+            return error
+        env = self._agent_env(user)
+        Courier = env['skybox.courier']
+        courier = Courier
+        if kwargs.get('courier_id'):
+            courier = Courier.browse(_to_id(kwargs['courier_id']) or 0).exists()
+        elif str(kwargs.get('courier') or '').strip():
+            name = str(kwargs['courier']).strip()
+            courier = Courier.search([('code', '=ilike', name)], limit=1) \
+                or Courier.search([('name', '=ilike', name)], limit=1)
+        elif not kwargs.get('courier'):
+            return {'success': False, 'error': 'missing_courier'}
+        if not courier or not courier.active:
+            return {'success': False, 'error': 'courier_not_found'}
+        codes = kwargs.get('cartons') or []
+        if isinstance(codes, str):
+            codes = [codes]
+        codes = list(dict.fromkeys(
+            ((c.get('carton') if isinstance(c, dict) else c) or '').strip()
+            for c in codes if c))
+        codes = [c for c in codes if c]
+        if not codes:
+            return {'success': False, 'error': 'missing_cartons'}
+        for code in sorted(c.lower() for c in codes):
+            _lock(env, 'skybox.carton', code)
+        cartons = env['skybox.expedition.carton']
+        refused = []
+        for code in codes:
+            carton, error = self._handover_check(env, code)
+            if error:
+                refused.append(dict(error, carton=code))
+            else:
+                cartons |= carton
+        if refused:
+            # Tout ou rien : un carton refuse -> aucun carton n'est remis.
+            return {'success': False, 'error': 'cartons_refused',
+                    'message': " | ".join(r.get('message') or r['error'] for r in refused),
+                    'refused': refused}
+        try:
+            with request.env.cr.savepoint():
+                shipped, waiting = cartons._handover(courier, user)
+        except UserError as e:
+            return {'success': False, 'error': 'handover_refused', 'message': str(e)}
+        return {
+            'success': True,
+            'courier': {'courier_id': courier.id, 'name': courier.name,
+                        'code': courier.code or None},
+            'agent': user.name,
+            'date': _dt(fields.Datetime.now()),
+            'count': len(cartons),
+            'parcels': len(cartons.line_ids),
+            'cartons': [self._handover_carton_dict(c) for c in cartons],
+            'orders_shipped': [{'order_id': o.id, 'order': o.name} for o in shipped],
+            'orders_waiting': [{
+                'order_id': o.id, 'order': o.name,
+                'missing_cartons': sorted(set(
+                    cartons._handover_parcels(o).filtered(
+                        lambda l: not l.carton_id.shipped).mapped(
+                        lambda l: l.carton_id.name or 'sans carton'))),
+            } for o in waiting],
+        }
+
 class _StepAborted(Exception):
     """Annule les modifications d'un ordre (savepoint) avec cette erreur."""
 
