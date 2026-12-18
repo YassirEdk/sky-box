@@ -427,10 +427,10 @@ Body `{"carton": "CTN-00042"}` (optional `"weight_kg": 12.4` to override)
 {"success": true, "carton": "CTN-00042", "state": "closed", "closed": true,
  "weight_kg": 12.4, "weight_auto": true, "count": 4,
  "bags": [{"bag": "PICKING-01", "scanned": 3}, {"bag": "PROCESSING-01", "scanned": 1}],
- "backoffice": {"state": "pending"}, "label_printed": false}
+ "backoffice": {"state": "pending"}, "label_printed": true}
 ```
 The open bag is closed automatically; the carton is sent to the backoffice.
-`label_printed` is `false` for now: the **carton label** is the next step.
+The **carton label** is printed on the agent's printer (10×15: Shiplik, carton code + barcode, number of parcels, shipping address set in Settings > Carton label). `label_printed: false` → no printer configured for the agent.
 Errors: `carton_closed`, `weight_required` (parcel weights unknown → send `weight_kg`).
 
 ### 7.6 Helpers

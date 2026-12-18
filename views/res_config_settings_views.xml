@@ -52,6 +52,13 @@
                             <span class="ms-1">days</span>
                         </setting>
                     </block>
+                    <block title="Carton label" name="skybox_carton_label">
+                        <setting string="Shipping address"
+                                 help="Printed on the label of every closed carton, under the carton code and the number of parcels.">
+                            <field name="skybox_carton_label_address" widget="text"
+                                   placeholder="Name, street, postal code city, country"/>
+                        </setting>
+                    </block>
                     <block title="Express carrier" name="skybox_express">
                         <setting string="Express API connection"
                                  help="At packing (packer scan in the app), the carton is created at Express: POST {URL}/shipments/create with the X-API-KEY header.">

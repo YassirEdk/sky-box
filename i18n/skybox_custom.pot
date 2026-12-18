@@ -6312,3 +6312,37 @@ msgstr ""
 msgid "· <i class=\"fa fa-file-text-o me-1\" title=\"Order\"/>"
 msgstr ""
 
+#. module: skybox_custom
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_print_job_form
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_print_job_list
+msgid "Preview"
+msgstr ""
+
+#. module: skybox_custom
+#: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
+msgid "Carton label"
+msgstr ""
+
+#. module: skybox_custom
+#: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
+msgid "Shipping address"
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.model.fields,field_description:skybox_custom.field_res_config_settings__skybox_carton_label_address
+msgid "Carton label address"
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.model.fields,help:skybox_custom.field_res_config_settings__skybox_carton_label_address
+msgid ""
+"Shipping address printed on every carton label (one line per part, "
+"separated by commas or new lines)."
+msgstr ""
+
+#. module: skybox_custom
+#: model_terms:ir.ui.view,arch_db:skybox_custom.res_config_settings_view_form_skybox
+msgid ""
+"Printed on the label of every closed carton, under the carton code and the "
+"number of parcels."
+msgstr ""

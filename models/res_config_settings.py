@@ -32,6 +32,10 @@ class ResConfigSettings(models.TransientModel):
         string="Old from (days)",
         config_parameter='skybox.stock_old_days', default=30,
         help="Stock menu: a parcel becomes \"old\" (red) after this number of days in stock.")
+    skybox_carton_label_address = fields.Char(
+        string="Carton label address",
+        config_parameter='skybox.carton_label_address',
+        help="Shipping address printed on every carton label (one line per part, separated by commas or new lines).")
 
     @api.constrains('skybox_stock_warn_days', 'skybox_stock_old_days')
     def _check_skybox_stock_age_days(self):

@@ -722,8 +722,9 @@ class SkyboxPickerApi(SkyboxLoginController):
                     'success': False, 'error': 'weight_required',
                     'message': "Poids des colis inconnu : envoyez weight_kg."})
             carton._close(weight)
-            # Etiquette du carton : etape suivante (impression a venir).
-            return {'weight_auto': auto, 'label_printed': False}
+            # Etiquette du carton sur l'imprimante de l'agent.
+            printed = bool(carton._print_carton_label(env.user))
+            return {'weight_auto': auto, 'label_printed': printed}
         return self._carton_run(kwargs, action)
 
     # ------------------------------------------------------------------
