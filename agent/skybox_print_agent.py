@@ -485,8 +485,8 @@ def main():
                         help="Base Odoo (seulement s'il y en a plusieurs)")
     parser.add_argument('--printer', default=os.environ.get('SKYBOX_PRINTER') or cfg.get('printer'),
                         help="Nom de l'imprimante sur ce PC (defaut : imprimante par defaut)")
-    parser.add_argument('--interval', type=float, default=float(cfg.get('interval') or 0.5),
-                        help="Secondes entre deux verifications (defaut : 0.5)")
+    parser.add_argument('--interval', type=float, default=float(cfg.get('interval') or 2),
+                        help="Secondes entre deux verifications (defaut : 2)")
     parser.add_argument('--dry-run', action='store_true',
                         help="N'imprime pas : enregistre les PDF dans --output-dir")
     parser.add_argument('--output-dir', default='etiquettes_test')

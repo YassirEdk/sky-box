@@ -31,7 +31,6 @@ CANCELLED_LABELS = ("Annule", "Cancelled")
 STEP_RANK = {key: rank for rank, (key, _label, _code) in enumerate(STEPS)}
 STEP_CODE = {key: code for key, _label, code in STEPS if code}
 
-STATUS_PATH = "/v1/integrations/wms/preparation-orders/%s/status"
 CANCEL_PATH = "/v1/integrations/wms/preparation-orders/%s/cancellation"
 
 # Zone ou se trouvent les colis preleves, selon l'etape atteinte (retour en
@@ -1555,91 +1554,7 @@ class SkyboxPreparationOrder(models.Model):
                                     'message': self.exception_message}
         return payload
 
-    def _send_status(self):
-        """POST {URL Skybox}/v1/integrations/wms/preparation-orders/{orderId}/status
-        Erreur passagere (reseau, 401, 5xx) : reste 'A envoyer', le cron renvoie.
-        Erreur definitive (400, 404, 409) : passe en Erreur."""
-        self.ensure_one()
-        status = self.pending_status
-        if not status:
-            return
-        key, base = self.env['skybox.api.key']._skybox_wms_base()
-        now = fields.Datetime.now()
-        if not key:
-            self.write({'sync_message': "Aucune API externe Shiplik configuree "
-                                        "(Configuration > API management).",
-                        'sync_date': now})
-            return
-        auth_headers, params = key._build_request()
-        headers = {'Content-Type': 'application/json'}
-        headers.update(auth_headers)
-        url = base + STATUS_PATH % self.name
-        try:
-            response = requests.post(url, json=self._status_payload(status),
-                                     headers=headers, params=params, timeout=15)
-        except Exception as exc:  # noqa: BLE001
-            _logger.warning("Skybox status %s %s : %s", self.name, status, exc)
-            self.write({'sync_message': "Shiplik injoignable, nouvel essai "
-                                        "automatique: %s" % exc,
-                        'sync_date': now})
-            return
-        try:
-            body = response.json()
-        except ValueError:
-            body = {}
-        if not isinstance(body, dict):
-            body = {}
-        code = response.status_code
-        message = body.get('message') or ''
-        if 200 <= code < 300:
-            self.write({
-                'sync_state': 'sent', 'pending_status': False,
-                'last_sent_status': status, 'sync_date': now,
-                'sync_message': "%s accepte par Shiplik%s." % (
-                    status, " (deja recu)" if body.get('duplicate') else ''),
-            })
-            return
-        err = body.get('errorCode') or body.get('code')
-        if code == 409 and err == 'ORDER_CANCELLED':
-            # Ordre annule ou en cours d'annulation chez Skybox : l'etape
-            # reste a envoyer (reprise si l'annulation est refusee) et
-            # l'entrepot decide (Confirmer l'annulation / Refuser).
-            vals = {'sync_date': now,
-                    'sync_message': "Etape %s bloquee : ordre annule ou en cours "
-                                    "d'annulation chez Shiplik. %s" % (status, message)}
-            if self.cancel_state != 'requested':
-                vals.update({
-                    'cancel_state': 'requested',
-                    'cancel_requested_at': now,
-                    'cancel_reached_step': self.last_sent_status or False,
-                    'cancel_decision': False,
-                    'cancel_reason': self.cancel_reason or (
-                        "Shiplik a refuse l'etape %s (ORDER_CANCELLED)." % status),
-                })
-            self.write(vals)
-            self.message_post(body=vals['sync_message'])
-            return
-        if code in (400, 404, 409):
-            # Refus definitif de Skybox : l'ordre n'est PAS annule (un payload
-            # refuse, un bug, ne doit pas annuler une vraie commande client).
-            # Envoi en Erreur, etape gardee (bouton Renvoyer apres correction),
-            # responsables alertes.
-            extra = (" (etat Shiplik: %s)" % body.get('current')
-                     if body.get('current') else '')
-            reason = "Envoi %s refuse par Shiplik - HTTP %s %s : %s%s" % (
-                status, code, err or '', message, extra)
-            self.write({
-                'sync_state': 'error', 'sync_date': now, 'sync_message': reason,
-            })
-            self.message_post(body=reason)
-            self._alert_managers(reason)
-            return
-        # 401 / 5xx : passager, on garde l'etape a envoyer.
-        self.write({
-            'sync_date': now,
-            'sync_message': "HTTP %s %s, nouvel essai automatique." % (
-                code, message or response.reason),
-        })
+    # _send_status / _post_status : file d'envoi (models/status_outbox.py).
 
     @api.model
     def _cron_resend_status(self):

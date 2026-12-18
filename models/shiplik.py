@@ -26,7 +26,7 @@ import logging
 
 import requests
 
-from odoo import _, SUPERUSER_ID, api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
@@ -111,21 +111,13 @@ class SkyboxShiplikLog(models.Model):
 
     @api.model
     def _schedule(self):
-        """Envoi juste apres le commit ; le cron rattrape le reste."""
-        cr = self.env.cr
-        if cr.postcommit.data.get('skybox_shiplik_send'):
-            return
-        cr.postcommit.data['skybox_shiplik_send'] = True
-        registry = self.env.registry
-
-        def send():
-            try:
-                with registry.cursor() as new_cr:
-                    api.Environment(new_cr, SUPERUSER_ID, {})['skybox.shiplik.log']._send_pending()
-            except Exception:  # noqa: BLE001
-                _logger.exception("Shiplik : envoi apres commit en echec")
-
-        cr.postcommit.add(send)
+        """Envoi par le cron, reveille tout de suite (apres le commit) : la
+        requete de l'agent n'attend plus le backoffice ; le cron de 5 min
+        rattrape le reste."""
+        cron = self.env.ref('skybox_custom.cron_skybox_shiplik_send',
+                            raise_if_not_found=False)
+        if cron:
+            cron.sudo()._trigger()
 
     @api.model
     def _send_pending(self):

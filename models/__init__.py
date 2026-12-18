@@ -37,3 +37,4 @@ from . import shiplik
 from . import prep_board
 from . import carton_bag
 from . import delivery
+from . import status_outbox

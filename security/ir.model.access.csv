@@ -68,3 +68,5 @@ access_skybox_reception_user,skybox.reception.user,model_skybox_reception,base.g
 access_skybox_reception_admin,skybox.reception.admin,model_skybox_reception,group_skybox_admin,1,1,1,1
 access_skybox_carton_bag_user,skybox.carton.bag.user,model_skybox_carton_bag,base.group_user,1,1,1,0
 access_skybox_carton_bag_admin,skybox.carton.bag.admin,model_skybox_carton_bag,group_skybox_admin,1,1,1,1
+access_skybox_status_outbox_user,skybox.status.outbox.user,model_skybox_status_outbox,base.group_user,1,0,0,0
+access_skybox_status_outbox_system,skybox.status.outbox.system,model_skybox_status_outbox,base.group_system,1,1,1,1

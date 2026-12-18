@@ -53,6 +53,7 @@ entrepots disponibles dans le module Inventory.
         'data/shiplik_cron.xml',
         'data/printer_cron.xml',
         'data/preparation_order_data.xml',
+        'data/status_outbox_cron.xml',
         'data/parcel_last_update_init.xml',
         'data/stock_flags_init.xml',
     ],

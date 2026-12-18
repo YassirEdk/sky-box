@@ -38,7 +38,7 @@ EXPRESS_PARAM = 'skybox.express_%s'
 DEFAULT_EXPRESS_URL = 'https://medactisexpress.com/api-express'
 DEFAULT_CURRENCY = 'MAD'
 EXPRESS_CARRIER = 'Express'
-EXPRESS_TIMEOUT = 30
+EXPRESS_TIMEOUT = 15
 # Champs obligatoires pour Express : (cle du payload, libelle pour l'erreur).
 REQUIRED_FIELDS = [
     ('pkgSn', "Skybill"),

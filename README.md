@@ -119,7 +119,8 @@ At any time, `/track` finds a parcel by skybill, tracking number, suite, order o
 | Deal the orders of disconnected pickers to the others | minute |
 | Log out expired mobile tokens | minute |
 | Check whether the print agent has stopped | 2 minutes |
-| Push Express trackings and cartons to the backoffice | 5 minutes |
+| Send order steps to the backoffice (queue, in order) | right after each step, then every minute |
+| Push Express trackings and cartons to the backoffice | right after each change, then every 5 minutes |
 | Retry refused events (bag still open, unknown parcel) | 10 minutes |
 | Match receipts and create pre-alerts | hour |
 
