@@ -194,21 +194,6 @@
                             <field name="shiplik_request_id"/>
                         </group>
                     </group>
-                    <separator string="Bags packed in this carton"/>
-                    <field name="bag_session_ids" readonly="1" nolabel="1">
-                        <list>
-                            <field name="bag_id"/>
-                            <field name="state" widget="badge"
-                                   decoration-warning="state == 'open'"
-                                   decoration-success="state == 'closed'"/>
-                            <field name="scanned_count"/>
-                            <field name="remaining_at_close"/>
-                            <field name="forced"/>
-                            <field name="user_id"/>
-                            <field name="open_date"/>
-                            <field name="close_date"/>
-                        </list>
-                    </field>
                     <separator string="Carton parcels"/>
                     <field name="line_ids" readonly="1" nolabel="1">
                         <list>
