@@ -1117,6 +1117,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_expedition_carton__name
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_prep_board__expedition_bag
 #: model:ir.model.fields,field_description:skybox_custom.field_skybox_preparation_order__package_code
+#: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_past_colis_search
 msgid "Carton code"
 msgstr ""
 
