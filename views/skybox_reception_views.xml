@@ -9,8 +9,8 @@
                 <field name="parcel_count" sum="Total"/>
                 <field name="bag_id" optional="hide"/>
                 <field name="user_id" optional="hide"/>
-                <field name="open_date" optional="hide"/>
-                <field name="close_date" optional="hide"/>
+                <field name="open_date"/>
+                <field name="close_date"/>
                 <field name="state" widget="badge" optional="hide"
                        decoration-warning="state == 'open'"
                        decoration-success="state == 'closed'"/>

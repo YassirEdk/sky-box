@@ -13,7 +13,7 @@
                 <field name="skybox_carton_parcel_count" optional="hide" sum="Total"/>
                 <field name="courier_id" string="Transporter" optional="hide"/>
                 <field name="user_id" string="Agent" optional="hide"/>
-                <field name="date_done" string="Handed over on" optional="hide"/>
+                <field name="date_done" string="Handed over on"/>
                 <field name="state" widget="badge" optional="hide"
                        decoration-success="state == 'done'"/>
             </list>
