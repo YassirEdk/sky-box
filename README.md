@@ -48,10 +48,28 @@
 | **4. Putaway** | Agent | `/putaway` (scan the bag) → `/store` (parcel + location) | Parcel *Stored*, a STORED movement sent |
 | **5. Order** | Skybox | Preparation order → batch → next picker | Order *New* |
 | **6. Picking** | Picker | `/orders` → `/order/scan` × N | Order *Picked* |
-| **7. Packing** | Packer | `/carton/new` → open the bag → scan × N → close the bag → `/carton/close` | Express labels printed, order *Ready to ship* |
-| **8. Shipping** | Office | Carrier and tracking number | Order *Shipped*, then *Past orders* |
+| **7. Packing** | Packer | `/carton/new` → open the bag → scan × N → close the bag → `/carton/close` | Express labels and the carton label printed, order *Ready to ship* |
+| **8. Shipping** | Packer | `/handover/couriers` → `/handover/check` × cartons → `/handover` | Cartons and orders *Shipped*, an Odoo delivery `WH/OUT` created |
 
 At any time, `/track` finds a parcel by skybill, tracking number, suite, order or customer.
+
+</details>
+
+<details>
+<summary><b>Cartons, handover and deliveries</b></summary>
+
+<br>
+
+- **Carton label.** When the agent closes a carton (`/carton/close`), its label prints on the agent's printer: *Shiplik*, the carton code and its barcode, the number of parcels and the shipping address set in **Settings → Carton label**.
+- **Handover.** The agent picks the transporter, scans the closed cartons, then confirms. It is all or nothing: one refused carton (not closed, already shipped, order not packed…) and nothing changes. The cartons become *Shipped*, and each order whose parcels are all in handed-over cartons goes *Shipped* with the transporter and its Express trackings.
+- **Delivery.** Each handover creates a standard Odoo delivery (`WH/OUT/00001`, done at the handover time) that groups its cartons. No stock moves: parcels are not stock products.
+
+**Shiplik → Expédition** has two screens:
+
+| Menu | Shows |
+| --- | --- |
+| **Cartons** | Shipped parcels, grouped by carton code, with the agent who handed the carton over |
+| **Livraisons** | The `WH/OUT` deliveries with their date and time → their cartons → each carton's parcels |
 
 </details>
 
@@ -67,7 +85,7 @@ At any time, `/track` finds a parcel by skybill, tracking number, suite, order o
   <img src="docs/readme/stock-light.svg" width="100%" alt="The live stock board: totals by parcel age, then each location with its parcels split into recent, to watch and old, a ring on parcels moved since the last refresh, and a red badge on zones holding old parcels.">
 </picture>
 
-**Skybox → Stock** shows every location marked *Show in Stock*, in two modes: **Plan** (one tile per location, grouped by row) and **Columns** (a kanban per location). The band at the top gives the totals, the split by age (click one to filter), the oldest parcel and a search. Parcels that arrived or moved since the last refresh are highlighted.
+**Shiplik → Stock → Visualisation** shows every location marked *Show in Stock*, in two modes: **Plan** (one tile per location, grouped by row) and **Columns** (a kanban per location). The band at the top gives the totals, the split by age (click one to filter), the oldest parcel and a search. Parcels that arrived or moved since the last refresh are highlighted.
 
 | Threshold | Default | Setting |
 | --- | :---: | --- |
@@ -76,6 +94,8 @@ At any time, `/track` finds a parcel by skybill, tracking number, suite, order o
 | Alert badge on the zone | 25 days | *Old parcels alert (days)* |
 
 <sub>Ages are counted with the server's clock, not the browser's.</sub>
+
+**Shiplik → Stock → Liste des colis** lists the same parcels (in stock, not picked yet), grouped by location: select them and export them, as in Inventory.
 
 <br><br>
 
@@ -190,7 +210,7 @@ For French screens: **Settings → Languages → add French**, then set the user
 
 - **Bags** are created in Odoo (`BAG001`, `PROCESSING-01`, `PICKING-01`…); every bag type is accepted everywhere.
 - **Locations**: give each one a barcode, and tick *Show in Stock* to see it on the stock board.
-- **Settings → Skybox**: warehouse code, Express API URL and key, sender address, batch size (10 parcels by default), picker reassignment delay (60 min by default), age thresholds.
+- **Settings → Shiplik**: warehouse code, Express API URL and key, sender address, batch size (10 parcels by default), picker reassignment delay (60 min by default), age thresholds, and the shipping address printed on carton labels.
 
 </details>
 
@@ -245,6 +265,7 @@ Content-Type: application/json
 | Transfer | `transfer/check` · `transfer` | Agent |
 | Picking | `orders` · `order` · `order/scan` · `order/step` | Picker |
 | Packing | `carton/new` · `carton/bag/open` · `carton/scan` · `carton/bag/close` · `carton/close` | Packer |
+| Handover | `handover/couriers` · `handover/check` · `handover` | Packer |
 | Tracking | `track` | Every role |
 
 **The full reference (bodies, responses, error codes):** [`doc/Skybox_Mobile_API.md`](doc/Skybox_Mobile_API.md) · [PDF](doc/Skybox_Mobile_API.pdf)
@@ -305,7 +326,8 @@ skybox_custom/
 - [x] Packing: carton, then bags, then parcels
 - [x] Users with several roles
 - [x] French and English screens
-- [ ] Carton label printing
+- [x] Carton label printing
+- [x] Handover to the transporter, with an Odoo delivery (`WH/OUT`)
 - [ ] Receipt cancellation sent to the backoffice
 
 <br>
