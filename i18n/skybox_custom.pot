@@ -553,6 +553,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_reception_search
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_list
 #: model_terms:ir.ui.view,arch_db:skybox_custom.view_skybox_delivery_form
+#: model:ir.model.fields,field_description:skybox_custom.field_skybox_preparation_order_line__carton_shipped_by
 msgid "Agent"
 msgstr ""
 
@@ -6445,4 +6446,9 @@ msgstr ""
 #. module: skybox_custom
 #: model:ir.actions.act_window,help:skybox_custom.action_skybox_delivery
 msgid "A delivery (WH/OUT) is created each time cartons are handed over to a transporter in the mobile app."
+msgstr ""
+
+#. module: skybox_custom
+#: model:ir.model.fields,help:skybox_custom.field_skybox_preparation_order_line__carton_shipped_by
+msgid "Agent who handed the parcel's carton over to the transporter (mobile app)."
 msgstr ""

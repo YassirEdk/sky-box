@@ -12,7 +12,7 @@
                 <field name="skybill_number" optional="show"/>
                 <field name="express_tracking_display" string="Express tracking"/>
                 <field name="order_partner_id"/>
-                <field name="order_agent_id" widget="many2one_avatar_user" optional="show"/>
+                <field name="carton_shipped_by" widget="many2one_avatar_user" optional="show"/>
                 <field name="weight" optional="show"/>
                 <field name="order_carrier"/>
                 <field name="order_dispatched_at"/>

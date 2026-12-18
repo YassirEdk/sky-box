@@ -241,3 +241,7 @@ class SkyboxPreparationOrderLine(models.Model):
         'skybox.carton.bag', string="Packing bag", index=True, copy=False,
         ondelete='set null', readonly=True,
         help="Bag the parcel was scanned from into its carton.")
+    # Agent qui a remis le carton au transporteur (handover mobile).
+    carton_shipped_by = fields.Many2one(
+        related='carton_id.shipped_by', string="Agent",
+        help="Agent who handed the parcel's carton over to the transporter (mobile app).")
